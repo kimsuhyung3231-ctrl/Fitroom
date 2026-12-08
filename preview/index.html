@@ -1707,6 +1707,142 @@ self.addEventListener('notificationclick', (e) => {
       return String(str ?? '').replace(/[^0-9]/g, '');
     }
 
+    /* =========================================================================
+       5. HARDENED BARBELL PLATE CALCULATOR ENGINE — O(1) DIVISION & OVERFLOW GUARD
+       ========================================================================= */
+    /**
+     * 절대 while 루프를 쓰지 않고 O(1) 나눗셈(최대 7회 반복)으로 편측 원판 계산.
+     * 시각적 SVG 원판은 MAX_VISUAL_PLATES(10장)으로 엄격 제한해 DOM 폭주/튕김/오버플로우 원천 차단.
+     */
+    function computePlateSolution(targetKg, barKg, availablePlateList) {
+      const safeTarget = sanitizeNumericInput(targetKg, 0, LIMITS.MAX_PLATE_TOTAL, 0).value;
+      const safeBar = sanitizeNumericInput(barKg, 0, 50, 20).value;
+      const activePlates = ALL_PLATES
+        .filter(p => availablePlateList.includes(p.kg))
+        .sort((a, b) => b.kg - a.kg);
+
+      if (activePlates.length === 0) {
+        return {
+          status: 'NO_PLATES',
+          target: safeTarget,
+          bar: safeBar,
+          perSideTarget: Math.max(0, (safeTarget - safeBar) / 2),
+          loadedTotal: safeBar,
+          remainderTotal: Math.max(0, safeTarget - safeBar),
+          groups: [],
+          visualPlates: [],
+          totalPlatesPerSide: 0,
+          overflowCount: 0
+        };
+      }
+
+      if (safeTarget < safeBar) {
+        return {
+          status: 'BELOW_BAR',
+          target: safeTarget,
+          bar: safeBar,
+          perSideTarget: 0,
+          loadedTotal: safeBar,
+          remainderTotal: 0,
+          groups: [],
+          visualPlates: [],
+          totalPlatesPerSide: 0,
+          overflowCount: 0
+        };
+      }
+
+      const perSideTarget = Math.round(((safeTarget - safeBar) / 2) * 1000) / 1000;
+      let remaining = perSideTarget;
+      const groups = [];
+      const visualPlates = [];
+      let totalPlatesPerSide = 0;
+
+      // O(1) 고정 길이 순회 (최대 7종 원판, while 루프 없음)
+      for (let i = 0; i < activePlates.length; i++) {
+        const plate = activePlates[i];
+        const count = Math.floor((remaining + 1e-6) / plate.kg);
+        if (count > 0) {
+          groups.push({ plate, count });
+          totalPlatesPerSide += count;
+          // SVG 노드 폭주 차단: 최대 MAX_VISUAL_PLATES(10장)까지만 시각 배열에 추가
+          const visualSlotsLeft = LIMITS.MAX_VISUAL_PLATES - visualPlates.length;
+          const toRender = Math.min(count, visualSlotsLeft);
+          for (let k = 0; k < toRender; k++) {
+            visualPlates.push(plate);
+          }
+          remaining = Math.max(0, Math.round((remaining - count * plate.kg) * 1000) / 1000);
+        }
+      }
+
+      const loadedPerSide = Math.round((perSideTarget - remaining) * 1000) / 1000;
+      const loadedTotal = Math.round((safeBar + loadedPerSide * 2) * 100) / 100;
+      const remainderTotal = Math.round((remaining * 2) * 100) / 100;
+      const overflowCount = Math.max(0, totalPlatesPerSide - LIMITS.MAX_VISUAL_PLATES);
+
+      return {
+        status: 'OK',
+        target: safeTarget,
+        bar: safeBar,
+        perSideTarget,
+        loadedPerSide,
+        loadedTotal,
+        remainderTotal,
+        groups,
+        visualPlates,
+        totalPlatesPerSide,
+        overflowCount
+      };
+    }
+
+    function buildBarbellSvgHtml(sol) {
+      // 고정 viewBox="0 0 360 110", 슬리브 X 구간: 102 ~ 336 (폭 234px 내부에 안전하게 동적 스케일)
+      const visual = sol.visualPlates || [];
+      const count = visual.length;
+      const sleeveStart = 104;
+      const sleeveWidth = 224;
+      const gap = count > 7 ? 2.5 : 3.5;
+      const rawPlateW = count > 0 ? Math.min(20, (sleeveWidth - gap * Math.max(0, count - 1)) / count) : 16;
+      const plateW = Math.max(10, Math.floor(rawPlateW * 10) / 10);
+
+      let curX = sleeveStart;
+      const plateRects = visual.map(p => {
+        const y = 50 - p.h / 2;
+        const label = p.kg >= 10 || plateW >= 15 ? `<text x="${(curX + plateW / 2).toFixed(1)}" y="53" text-anchor="middle" font-size="${plateW < 14 ? '7.5' : '8.5'}" font-weight="900" fill="${p.text}">${p.kg}</text>` : '';
+        const out = `
+          <rect x="${curX.toFixed(1)}" y="${y.toFixed(1)}" width="${plateW.toFixed(1)}" height="${p.h}" rx="3.5" fill="${p.color}" stroke="#0b0f15" stroke-width="1.5" />
+          ${label}
+        `;
+        curX += plateW + gap;
+        return out;
+      }).join('');
+
+      const overflowBadge = sol.overflowCount > 0
+        ? `<g transform="translate(274, 6)">
+             <rect x="0" y="0" width="80" height="22" rx="7" fill="#f59e0b" />
+             <text x="40" y="14.5" text-anchor="middle" font-size="10.5" font-weight="900" fill="#0b0f15">+${sol.overflowCount}장 더 있음</text>
+           </g>`
+        : '';
+
+      const footerCaption = sol.bar === 0
+        ? `편측(한쪽) 원판 구성 · 목표 ${sol.target}kg`
+        : `바벨 ${sol.bar}kg + 한쪽 ${sol.loadedPerSide || 0}kg (총 ${sol.loadedTotal}kg)`;
+
+      return `
+        <div class="plate-svg-box">
+          <svg viewBox="0 0 360 110" overflow="hidden" role="img" aria-label="바벨 원판 배치도">
+            <!-- 샤프트 & 슬리브 -->
+            <rect x="8" y="45" width="76" height="10" rx="4" fill="#64748b" />
+            <rect x="82" y="34" width="16" height="32" rx="4" fill="#94a3b8" />
+            <rect x="98" y="43" width="248" height="14" rx="5" fill="#475569" />
+            <!-- 원판들 (최대 10장, 슬리브 내부 동적 스케일) -->
+            ${plateRects}
+            ${overflowBadge}
+            <text x="180" y="103" text-anchor="middle" font-size="11" font-weight="800" fill="var(--text-muted)">${esc(footerCaption)}</text>
+          </svg>
+        </div>
+      `;
+    }
+
     function ensurePlateCalculatorShell(containerId, scopePrefix) {
       const host = document.getElementById(containerId);
       if (!host || host.dataset.shellReady === '1') return;
@@ -3673,6 +3809,35 @@ self.addEventListener('notificationclick', (e) => {
           }
           saveAll(); renderTodayTab(); return;
         }
+
+        const eb = e.target.closest('button[data-exact]');
+        if (eb) {
+          const i = Number(eb.dataset.ex);
+          const ex = state.session.exercises[i];
+          if (!ex) return;
+          const act = eb.dataset.exact;
+          if (act === 'toggleAlt' && ex.alt) {
+            ex.useAlt = !ex.useAlt;
+            showToast(ex.useAlt ? `🔄 OR 대체(${ex.alt.name}) 전환!` : `↩️ 원래 기구(${ex.name}) 복귀!`);
+          } else if (act === 'addSet') {
+            const sets = ex.useAlt && ex.alt ? ex.alt.sets : ex.mainSets;
+            if (sets.length >= 20) { showToast('⚠️ 종목당 최대 20세트까지 추가할 수 있어요.'); return; }
+            const last = sets[sets.length - 1] || { t:'N', kg:20, reps:10 };
+            sets.push({ t:'N', kg:last.kg, reps:last.reps, rpe:0, done:false, pr:false });
+          } else if (act === 'delSet') {
+            const sets = ex.useAlt && ex.alt ? ex.alt.sets : ex.mainSets;
+            if (sets.length > 1) sets.pop();
+          } else if (act === 'up' && i > 0) {
+            [state.session.exercises[i - 1], state.session.exercises[i]] = [state.session.exercises[i], state.session.exercises[i - 1]];
+          } else if (act === 'down' && i < state.session.exercises.length - 1) {
+            [state.session.exercises[i + 1], state.session.exercises[i]] = [state.session.exercises[i], state.session.exercises[i + 1]];
+          } else if (act === 'del') {
+            state.session.exercises.splice(i, 1);
+          }
+          saveAll(); renderTodayTab();
+        }
+      });
+
       // 세트 입력: 입력 중에는 비파괴 필터링만, blur/Enter 시 안전 클램핑
       tc.addEventListener('input', (e) => {
         const inp = e.target.closest('input[data-setinp]');
@@ -3868,6 +4033,39 @@ self.addEventListener('notificationclick', (e) => {
         if (d) { d.exercises.splice(Number(b.dataset.rtdel), 1); saveAll(); renderToolsTab(); }
       });
       document.getElementById('rtAddExBtn').addEventListener('click', () => {
+        state.addExTarget = 'ROUTINE';
+        document.getElementById('addExTitle').textContent = '＋ 루틴에 종목 추가';
+        openModal('addExModal');
+      });
+      document.getElementById('rtResetBtn').addEventListener('click', () => {
+        openConfirm('기본 루틴 복원', 'UL+PPL 5분할 기본 루틴으로 복원할까요?', () => {
+          state.schedule = getDefaultSchedule();
+          saveAll(); renderToolsTab();
+          showToast('🔄 기본 루틴으로 복원했어요!');
+        });
+      });
+
+      document.getElementById('aeSaveBtn').addEventListener('click', () => {
+        const name = document.getElementById('aeNameInput').value.trim();
+        if (!name) { showToast('⚠️ 종목 이름을 입력하세요.'); return; }
+        const muscle = document.getElementById('aeMuscleSelect').value;
+        const cnt = Math.round(sanitizeNumericInput(document.getElementById('aeSetsInput').value, 1, 15, 4).value);
+        const kg = sanitizeNumericInput(document.getElementById('aeKgInput').value, 0, LIMITS.MAX_SET_KG, 0).value;
+        const reps = Math.round(sanitizeNumericInput(document.getElementById('aeRepsInput').value, 1, LIMITS.MAX_SET_REPS, 10).value);
+        const sets = Array.from({ length: cnt }, () => ({ t:'N', kg, reps, rpe:0, done:false, pr:false }));
+
+        if (state.addExTarget === 'TODAY') {
+          state.session.exercises.push({ id:'tex_' + Date.now(), name, muscle, target:`${cnt}세트 × ${reps}회`, bw: kg === 0, useAlt:false, mainSets:sets, alt:null });
+          saveAll(); closeModal('addExModal'); renderTodayTab();
+        } else {
+          const d = state.schedule.find(x => x.dayIndex === state.routineEditDay);
+          if (d) d.exercises.push({ id:'rex_' + Date.now(), name, muscle, target:`${cnt}세트 × ${reps}회`, bw: kg === 0, sets });
+          saveAll(); closeModal('addExModal'); renderToolsTab();
+        }
+        document.getElementById('aeNameInput').value = '';
+        showToast(`✅ '${name}' 추가됨!`);
+      });
+
       // 설정 & 알림 & 백업
       document.getElementById('reqNotifBtn').addEventListener('click', requestNotifPermission);
       document.getElementById('testNotifNowBtn').addEventListener('click', async () => {
