@@ -731,10 +731,13 @@
 
     <!-- ==================== 슬림 휴식 타이머 배너 (자동 표시) ==================== -->
     <div id="restBanner" class="rest-banner" role="status" aria-live="polite">
-      <div class="row" style="gap:8px;">
+      <div class="row" style="gap:8px;min-width:0;">
         <span style="font-size:16px;">⏱️</span>
-        <div>
-          <div style="font-size:10px;font-weight:800;color:var(--mint-text);">휴식 타이머</div>
+        <div style="min-width:0;">
+          <div class="row" style="gap:5px;">
+            <span style="font-size:10px;font-weight:800;color:var(--mint-text);">휴식 타이머</span>
+            <span id="restNotifMiniBadge" style="font-size:9.5px;font-weight:800;color:var(--cyan-text);"></span>
+          </div>
           <div id="restTimeText" class="tnum" style="font-size:18px;font-weight:900;line-height:1.1;">01:30</div>
         </div>
       </div>
@@ -1003,12 +1006,28 @@
         <!-- 2. 고도화 1RM & 훈련 중량표 계산기 (1~30회 안전 클램핑) -->
         <div class="card stack-sm" id="toolsOneRmHost"></div>
 
-        <!-- 3. 휴식 타이머 & 무게 단위 설정 -->
+        <!-- 3. 알림 & 타이머 설정 (상단바 시스템 알림 + Wake Lock + sw.js 도우미) -->
         <div class="card stack-sm">
-          <h2 style="margin:0;font-size:15px;font-weight:900;">⏱️ 타이머 & 로깅 설정</h2>
-          <label class="row-between" style="cursor:pointer;">
+          <div class="row-between">
+            <h2 style="margin:0;font-size:15px;font-weight:900;">🔔 알림 & 타이머 설정</h2>
+            <span id="notifStatusBadge" class="badge badge-neutral">확인 중</span>
+          </div>
+          <div id="notifStatusDesc" style="font-size:11.5px;color:var(--text-muted);line-height:1.4;">
+            휴식 종료 시 핸드폰 상단 상태바(알림창)로 알려드립니다.
+          </div>
+          <div class="grid-3">
+            <button type="button" id="reqNotifBtn" class="btn btn-sm btn-mint" style="padding:0 6px;">🔔 알림 켜기</button>
+            <button type="button" id="testNotifNowBtn" class="btn btn-sm btn-soft-cyan" style="padding:0 6px;">🧪 즉시 테스트</button>
+            <button type="button" id="testNotif5sBtn" class="btn btn-sm btn-soft-amber" style="padding:0 6px;">⏱️ 5초 뒤 테스트</button>
+          </div>
+
+          <label class="row-between" style="cursor:pointer;padding-top:4px;">
             <span style="font-size:13px;font-weight:700;">세트 완료(✓) 시 휴식 타이머 자동 시작</span>
             <input type="checkbox" id="setAutoRest" style="width:19px;height:19px;accent-color:#10b981;" />
+          </label>
+          <label class="row-between" style="cursor:pointer;">
+            <span style="font-size:13px;font-weight:700;">휴식 타이머 중 화면 꺼짐 방지 (Wake Lock)</span>
+            <input type="checkbox" id="setWakeLock" style="width:19px;height:19px;accent-color:#10b981;" />
           </label>
           <div class="grid-4" id="setRestSecGroup">
             <button type="button" data-sec="60" class="btn btn-sm btn-neutral">60초</button>
@@ -1030,6 +1049,18 @@
               <span style="font-size:12px;font-weight:800;">📳 진동</span>
               <input type="checkbox" id="setVibrate" style="width:18px;height:18px;accent-color:#10b981;" />
             </label>
+          </div>
+
+          <!-- 안드로이드 Chrome PWA 상단바 알림용 sw.js 빠른 생성 도우미 -->
+          <div class="card-elevated stack-sm" style="margin-top:2px;">
+            <div style="font-size:11.5px;font-weight:800;color:var(--cyan-text);">📱 안드로이드 Chrome 상단바 알림용 sw.js</div>
+            <div style="font-size:11px;color:var(--text-muted);line-height:1.4;">
+              GitHub Pages 등에 올릴 때 <code>index.html</code>과 같은 폴더에 <code>sw.js</code>를 함께 두면 안드로이드 상단 알림창이 100% 안정적으로 뜹니다.
+            </div>
+            <div class="grid-2">
+              <button type="button" id="copySwJsBtn" class="btn btn-sm btn-neutral">📋 sw.js 코드 복사</button>
+              <button type="button" id="downloadSwJsBtn" class="btn btn-sm btn-soft-cyan">💾 sw.js 다운로드</button>
+            </div>
           </div>
         </div>
 
@@ -1513,9 +1544,26 @@
       MEMOS:    'fitroom_pro_memos',
       HABITS:   'fitroom_pro_habits',
       SETTINGS: 'fitroom_pro_settings',
+      REST_TMR: 'fitroom_pro_rest_timer',
       INIT:     'fitroom_pro_init',
       PHOTO_PFX:'fitroom_pro_photo_'
     };
+
+    const SW_JS_CONTENT = `// FitRoom Pro Service Worker (안드로이드 상단바 알림 지원)
+self.addEventListener('install', (e) => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
+    })
+  );
+});
+`;
 
     const state = {
       schedule: [],
@@ -1529,6 +1577,7 @@
       settings: {
         themeMode: 'dark',
         autoRest: true,
+        wakeLock: false,
         restSec: 90,
         sound: true,
         vibrate: true,
@@ -1536,18 +1585,31 @@
         privacyBlur: false,
         availablePlates: [25, 20, 15, 10, 5, 2.5, 1.25]
       },
-      // 원판 계산기 & 1RM 계산기 공유 상태 (모달 <-> 도구 탭 실시간 동기화)
+      // 원판 계산기 & 1RM 계산기 공유 상태 (원본 문자열 유지 -> 입력 중 덮어쓰기/커서 튐 방지)
       plateCalc: {
+        rawTarget: '60',
         target: 60,
         bar: 20,
         clampedWarn: false
       },
       oneRmCalc: {
+        rawWeight: '60',
+        rawReps: '8',
         weight: 60,
-        reps: 8,
-        repsClampedWarn: false,
-        weightClampedWarn: false
+        reps: 8
       },
+      // 절대 시각 타임스탬프 기반 휴식 타이머 상태
+      restTimer: {
+        active: false,
+        endTime: 0,
+        totalSec: 90,
+        exerciseName: '',
+        notified: false
+      },
+      swReg: null,
+      notifIconUrl: '',
+      wakeLockSentinel: null,
+      restWorker: null,
       activeTab: 'today',
       routineEditDay: 1,
       calYear: new Date().getFullYear(),
@@ -1616,6 +1678,22 @@
       try { ok = document.execCommand('copy'); } catch (e) {}
       ta.remove();
       return ok;
+    }
+
+    /* =========================================================================
+       5. HARDENED BARBELL PLATE CALCULATOR ENGINE — O(1) DIVISION & OVERFLOW GUARD
+       ========================================================================= */
+    function filterDecimalText(str) {
+      let s = String(str ?? '').replace(/[^0-9.]/g, '');
+      const dotIdx = s.indexOf('.');
+      if (dotIdx !== -1) {
+        s = s.slice(0, dotIdx + 1) + s.slice(dotIdx + 1).replace(/\./g, '');
+      }
+      return s;
+    }
+
+    function filterIntegerText(str) {
+      return String(str ?? '').replace(/[^0-9]/g, '');
     }
 
     /* =========================================================================
@@ -1754,16 +1832,78 @@
       `;
     }
 
-    function renderPlateCalculatorWidget(containerId, scopePrefix) {
+    function ensurePlateCalculatorShell(containerId, scopePrefix) {
+      const host = document.getElementById(containerId);
+      if (!host || host.dataset.shellReady === '1') return;
+      host.dataset.shellReady = '1';
+      host.innerHTML = `
+        <div class="row-between">
+          <h2 style="margin:0;font-size:15px;font-weight:900;">🏋️ 바벨 원판 계산기</h2>
+          <span id="${scopePrefix}_sideBadge" class="badge badge-cyan tnum">한쪽 20kg</span>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label for="${scopePrefix}_target" style="font-size:11px;font-weight:800;color:var(--text-muted);">목표 총 중량 (0~500kg)</label>
+            <input type="text" inputmode="decimal" autocomplete="off" id="${scopePrefix}_target" data-pcalc-inp="target" class="input tnum" value="${esc(state.plateCalc.rawTarget)}" placeholder="예: 60" style="margin-top:4px;font-size:17px;font-weight:900;" />
+          </div>
+          <div>
+            <label for="${scopePrefix}_bar" style="font-size:11px;font-weight:800;color:var(--text-muted);">바벨 무게</label>
+            <select id="${scopePrefix}_bar" data-pcalc-inp="bar" class="input" style="margin-top:4px;font-size:13px;">
+              <option value="20">20kg 표준</option>
+              <option value="15">15kg 여성/경량</option>
+              <option value="10">10kg EZ바</option>
+              <option value="0">0kg 바벨 제외/편측용</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-6">
+          <button type="button" data-pcalc="delta" data-delta="-10" class="btn btn-sm btn-neutral tnum" style="padding:0;">-10</button>
+          <button type="button" data-pcalc="delta" data-delta="-5"  class="btn btn-sm btn-neutral tnum" style="padding:0;">-5</button>
+          <button type="button" data-pcalc="delta" data-delta="-2.5" class="btn btn-sm btn-neutral tnum" style="padding:0;">-2.5</button>
+          <button type="button" data-pcalc="delta" data-delta="2.5" class="btn btn-sm btn-soft-mint tnum" style="padding:0;">+2.5</button>
+          <button type="button" data-pcalc="delta" data-delta="5"   class="btn btn-sm btn-soft-mint tnum" style="padding:0;">+5</button>
+          <button type="button" data-pcalc="delta" data-delta="10"  class="btn btn-sm btn-soft-mint tnum" style="padding:0;">+10</button>
+        </div>
+
+        <div id="${scopePrefix}_result" class="stack-sm"></div>
+      `;
+    }
+
+    function renderPlateCalculatorWidget(containerId, scopePrefix, syncInputs = true) {
+      ensurePlateCalculatorShell(containerId, scopePrefix);
       const host = document.getElementById(containerId);
       if (!host) return;
+
       const pc = state.plateCalc;
       const avail = state.settings.availablePlates || [25, 20, 15, 10, 5, 2.5, 1.25];
+      const targetInp = document.getElementById(`${scopePrefix}_target`);
+      const barSel = document.getElementById(`${scopePrefix}_bar`);
+
+      // 입력 중인 칸은 절대 덮어쓰지 않음 (커서 튐·백스페이스 꼬임 원천 방지)
+      if (syncInputs && targetInp && document.activeElement !== targetInp) {
+        targetInp.value = pc.rawTarget;
+      }
+      if (barSel) barSel.value = String(pc.bar);
+
+      const resultBox = document.getElementById(`${scopePrefix}_result`);
+      const sideBadge = document.getElementById(`${scopePrefix}_sideBadge`);
+
+      if (pc.rawTarget === '' || pc.rawTarget === '.') {
+        if (sideBadge) sideBadge.textContent = '입력 대기';
+        if (resultBox) {
+          resultBox.innerHTML = `<div class="card-elevated" style="text-align:center;font-size:12px;color:var(--text-muted);padding:16px;">목표 총 중량을 입력하세요 (0 ~ ${LIMITS.MAX_PLATE_TOTAL}kg)</div>`;
+        }
+        return;
+      }
+
       const sol = computePlateSolution(pc.target, pc.bar, avail);
+      if (sideBadge) sideBadge.textContent = `한쪽 ${sol.loadedPerSide || 0}kg`;
 
       let noticeHtml = '';
       if (pc.clampedWarn) {
-        noticeHtml += `<div class="warn-banner">⚠️ 최대 ${LIMITS.MAX_PLATE_TOTAL}kg까지 계산할 수 있습니다 (안전 한계치 적용)</div>`;
+        noticeHtml += `<div class="warn-banner">⚠️ 최대 ${LIMITS.MAX_PLATE_TOTAL}kg 기준으로 계산됩니다 (안전 한계치 적용)</div>`;
       }
       if (sol.status === 'NO_PLATES') {
         noticeHtml += `<div class="err-banner">⚠️ 사용 가능한 원판을 1개 이상 선택하세요</div>`;
@@ -1792,64 +1932,29 @@
         `;
       }).join('');
 
-      host.innerHTML = `
-        <div class="row-between">
-          <h2 style="margin:0;font-size:15px;font-weight:900;">🏋️ 바벨 원판 계산기</h2>
-          <span class="badge badge-cyan tnum">한쪽 ${sol.loadedPerSide || 0}kg</span>
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <label for="${scopePrefix}_target" style="font-size:11px;font-weight:800;color:var(--text-muted);">목표 총 중량 (0~500kg)</label>
-            <input type="number" id="${scopePrefix}_target" data-pcalc-inp="target" class="input tnum" min="0" max="${LIMITS.MAX_PLATE_TOTAL}" step="2.5" value="${pc.target}" style="margin-top:4px;font-size:17px;font-weight:900;" />
+      if (resultBox) {
+        resultBox.innerHTML = `
+          ${noticeHtml}
+          ${buildBarbellSvgHtml(sol)}
+          <div class="card-elevated stack-sm" style="padding:10px;">
+            <div class="row-between" style="font-size:11.5px;font-weight:800;">
+              <span style="color:var(--text-muted);">한쪽당 끼울 원판 (총 ${sol.totalPlatesPerSide}장)</span>
+              ${sol.overflowCount > 0 ? `<span class="badge badge-amber tnum">+${sol.overflowCount}장 더 있음</span>` : `<span class="tnum" style="color:var(--mint-text);">장착 총 ${sol.loadedTotal}kg</span>`}
+            </div>
+            <div class="row" style="flex-wrap:wrap;gap:6px;">${summaryPills}</div>
           </div>
-          <div>
-            <label for="${scopePrefix}_bar" style="font-size:11px;font-weight:800;color:var(--text-muted);">바벨 무게</label>
-            <select id="${scopePrefix}_bar" data-pcalc-inp="bar" class="input" style="margin-top:4px;font-size:13px;">
-              <option value="20" ${pc.bar === 20 ? 'selected' : ''}>20kg 표준</option>
-              <option value="15" ${pc.bar === 15 ? 'selected' : ''}>15kg 여성/경량</option>
-              <option value="10" ${pc.bar === 10 ? 'selected' : ''}>10kg EZ바</option>
-              <option value="0"  ${pc.bar === 0  ? 'selected' : ''}>0kg 바벨 제외/편측용</option>
-            </select>
+          <div class="stack-sm">
+            <div style="font-size:11px;font-weight:800;color:var(--text-muted);">헬스장 보유 원판 선택 (kg)</div>
+            <div class="row" style="flex-wrap:wrap;gap:5px;">${plateChips}</div>
           </div>
-        </div>
-
-        <!-- 빠른 중량 조절 버튼 -->
-        <div class="grid-6">
-          <button type="button" data-pcalc="delta" data-delta="-10" class="btn btn-sm btn-neutral tnum" style="padding:0;">-10</button>
-          <button type="button" data-pcalc="delta" data-delta="-5"  class="btn btn-sm btn-neutral tnum" style="padding:0;">-5</button>
-          <button type="button" data-pcalc="delta" data-delta="-2.5" class="btn btn-sm btn-neutral tnum" style="padding:0;">-2.5</button>
-          <button type="button" data-pcalc="delta" data-delta="2.5" class="btn btn-sm btn-soft-mint tnum" style="padding:0;">+2.5</button>
-          <button type="button" data-pcalc="delta" data-delta="5"   class="btn btn-sm btn-soft-mint tnum" style="padding:0;">+5</button>
-          <button type="button" data-pcalc="delta" data-delta="10"  class="btn btn-sm btn-soft-mint tnum" style="padding:0;">+10</button>
-        </div>
-
-        ${noticeHtml}
-
-        <!-- 바벨 SVG 시각화 (overflow:hidden + 최대 10장 제한) -->
-        ${buildBarbellSvgHtml(sol)}
-
-        <!-- 편측 원판 요약 배지 -->
-        <div class="card-elevated stack-sm" style="padding:10px;">
-          <div class="row-between" style="font-size:11.5px;font-weight:800;">
-            <span style="color:var(--text-muted);">한쪽당 끼울 원판 (총 ${sol.totalPlatesPerSide}장)</span>
-            ${sol.overflowCount > 0 ? `<span class="badge badge-amber tnum">+${sol.overflowCount}장 더 있음</span>` : `<span class="tnum" style="color:var(--mint-text);">장착 총 ${sol.loadedTotal}kg</span>`}
-          </div>
-          <div class="row" style="flex-wrap:wrap;gap:6px;">${summaryPills}</div>
-        </div>
-
-        <!-- 보유 원판 토글 칩 -->
-        <div class="stack-sm">
-          <div style="font-size:11px;font-weight:800;color:var(--text-muted);">헬스장 보유 원판 선택 (kg)</div>
-          <div class="row" style="flex-wrap:wrap;gap:5px;">${plateChips}</div>
-        </div>
-      `;
+        `;
+      }
     }
 
-    function syncAllPlateCalculators() {
-      renderPlateCalculatorWidget('toolsPlateHost', 'tp');
+    function syncAllPlateCalculators(syncInputs = true) {
+      renderPlateCalculatorWidget('toolsPlateHost', 'tp', syncInputs);
       if (document.getElementById('plateModal')?.classList.contains('open')) {
-        renderPlateCalculatorWidget('modalPlateHost', 'mp');
+        renderPlateCalculatorWidget('modalPlateHost', 'mp', syncInputs);
       }
     }
 
@@ -1857,28 +1962,43 @@
       const host = document.getElementById(hostId);
       if (!host) return;
 
-      host.addEventListener('keydown', (e) => {
-        if (e.target.matches('input[data-pcalc-inp="target"]')) {
-          if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault();
-        }
-      });
-
       host.addEventListener('input', (e) => {
         const inp = e.target.closest('input[data-pcalc-inp="target"]');
         if (!inp) return;
+        const filtered = filterDecimalText(inp.value);
+        if (filtered !== inp.value) inp.value = filtered;
+        state.plateCalc.rawTarget = filtered;
+        if (filtered === '' || filtered === '.') {
+          state.plateCalc.target = 0;
+          state.plateCalc.clampedWarn = false;
+        } else {
+          const res = sanitizeNumericInput(filtered, 0, LIMITS.MAX_PLATE_TOTAL, 0);
+          state.plateCalc.target = res.value;
+          state.plateCalc.clampedWarn = res.clampedHigh;
+        }
+        // 입력칸 DOM은 건드리지 않고 결과 영역만 갱신
+        syncAllPlateCalculators(false);
+      });
+
+      const commitPlateInput = (inp) => {
         const res = sanitizeNumericInput(inp.value, 0, LIMITS.MAX_PLATE_TOTAL, 0);
         state.plateCalc.target = res.value;
+        state.plateCalc.rawTarget = String(res.value);
         state.plateCalc.clampedWarn = res.clampedHigh;
-        if (res.clampedHigh || res.clampedLow || res.invalid) {
-          inp.value = res.value;
-        }
-        // 포커스 유지를 위해 입력 중에는 결과 영역만 부드럽게 갱신하거나, 클램프 시 전체 동기화
-        const activeId = inp.id;
-        syncAllPlateCalculators();
-        const ref = document.getElementById(activeId);
-        if (ref && document.activeElement !== ref) {
-          ref.focus();
-          try { ref.setSelectionRange(String(ref.value).length, String(ref.value).length); } catch (err) {}
+        inp.value = state.plateCalc.rawTarget;
+        syncAllPlateCalculators(true);
+      };
+
+      host.addEventListener('blur', (e) => {
+        const inp = e.target.closest('input[data-pcalc-inp="target"]');
+        if (inp) commitPlateInput(inp);
+      }, true);
+
+      host.addEventListener('keydown', (e) => {
+        const inp = e.target.closest('input[data-pcalc-inp="target"]');
+        if (inp && e.key === 'Enter') {
+          commitPlateInput(inp);
+          inp.blur();
         }
       });
 
@@ -1886,7 +2006,7 @@
         const sel = e.target.closest('select[data-pcalc-inp="bar"]');
         if (!sel) return;
         state.plateCalc.bar = sanitizeNumericInput(sel.value, 0, 50, 20).value;
-        syncAllPlateCalculators();
+        syncAllPlateCalculators(true);
       });
 
       host.addEventListener('click', (e) => {
@@ -1898,8 +2018,9 @@
           const nextRaw = Math.round((state.plateCalc.target + delta) * 100) / 100;
           const res = sanitizeNumericInput(nextRaw, 0, LIMITS.MAX_PLATE_TOTAL, 0);
           state.plateCalc.target = res.value;
+          state.plateCalc.rawTarget = String(res.value);
           state.plateCalc.clampedWarn = res.clampedHigh;
-          syncAllPlateCalculators();
+          syncAllPlateCalculators(true);
         } else if (act === 'togglePlate') {
           const kg = Number(btn.dataset.pkg);
           const list = state.settings.availablePlates || [];
@@ -1909,21 +2030,90 @@
           list.sort((a, b) => b - a);
           state.settings.availablePlates = list;
           saveAll();
-          syncAllPlateCalculators();
+          syncAllPlateCalculators(false);
         }
       });
     }
 
     /* =========================================================================
-       6. HARDENED 1RM CALCULATOR (0~500kg, 1~30회 안전 클램핑)
+       6. HARDENED 1RM CALCULATOR (비파괴적 입력 + 결과 영역만 갱신 + 빠른 조절)
        ========================================================================= */
-    function renderOneRmWidget() {
+    function ensureOneRmShell() {
       const host = document.getElementById('toolsOneRmHost');
-      if (!host) return;
+      if (!host || host.dataset.shellReady === '1') return;
+      host.dataset.shellReady = '1';
+      host.innerHTML = `
+        <div class="row-between">
+          <h2 style="margin:0;font-size:15px;font-weight:900;">🧮 1RM & 훈련 중량표 계산기</h2>
+          <span class="badge badge-mint tnum">1~30회 지원</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="stack-sm" style="gap:6px;">
+            <div>
+              <label for="orm_weight" style="font-size:11px;font-weight:800;color:var(--text-muted);">수행 중량 (0~500 kg)</label>
+              <input type="text" inputmode="decimal" autocomplete="off" id="orm_weight" data-orm="weight" class="input tnum" value="${esc(state.oneRmCalc.rawWeight)}" placeholder="예: 60" style="margin-top:4px;font-weight:900;" />
+            </div>
+            <div class="grid-4" style="gap:4px;">
+              <button type="button" data-orm-adj="w" data-delta="-5" class="btn btn-sm btn-neutral tnum" style="min-height:32px;padding:0;font-size:11px;">-5</button>
+              <button type="button" data-orm-adj="w" data-delta="-2.5" class="btn btn-sm btn-neutral tnum" style="min-height:32px;padding:0;font-size:11px;">-2.5</button>
+              <button type="button" data-orm-adj="w" data-delta="2.5" class="btn btn-sm btn-soft-mint tnum" style="min-height:32px;padding:0;font-size:11px;">+2.5</button>
+              <button type="button" data-orm-adj="w" data-delta="5" class="btn btn-sm btn-soft-mint tnum" style="min-height:32px;padding:0;font-size:11px;">+5</button>
+            </div>
+          </div>
+
+          <div class="stack-sm" style="gap:6px;">
+            <div>
+              <label for="orm_reps" style="font-size:11px;font-weight:800;color:var(--text-muted);">반복 횟수 (1~30 회)</label>
+              <input type="text" inputmode="numeric" autocomplete="off" id="orm_reps" data-orm="reps" class="input tnum" value="${esc(state.oneRmCalc.rawReps)}" placeholder="예: 8" style="margin-top:4px;font-weight:900;" />
+            </div>
+            <div class="grid-2" style="gap:4px;">
+              <button type="button" data-orm-adj="r" data-delta="-1" class="btn btn-sm btn-neutral tnum" style="min-height:32px;padding:0;font-size:12px;">− 1회</button>
+              <button type="button" data-orm-adj="r" data-delta="1" class="btn btn-sm btn-soft-mint tnum" style="min-height:32px;padding:0;font-size:12px;">＋ 1회</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 빠른 프리셋 칩 -->
+        <div class="pill-scroll no-scrollbar">
+          <button type="button" data-orm-preset="40,10" class="pill">40kg×10</button>
+          <button type="button" data-orm-preset="60,8" class="pill">60kg×8</button>
+          <button type="button" data-orm-preset="80,10" class="pill">80kg×10</button>
+          <button type="button" data-orm-preset="100,5" class="pill">100kg×5</button>
+        </div>
+
+        <div id="orm-result-area" class="stack-sm"></div>
+      `;
+    }
+
+    function renderOneRmWidget(syncInputs = true) {
+      ensureOneRmShell();
       const st = state.oneRmCalc;
-      const epley = calc1RM(st.weight, st.reps);
-      const brzycki = calcBrzycki1RM(st.weight, st.reps);
-      const avg1RM = st.weight > 0 ? Math.round(((epley + brzycki) / 2) * 10) / 10 : 0;
+      const wInp = document.getElementById('orm_weight');
+      const rInp = document.getElementById('orm_reps');
+      if (syncInputs && wInp && document.activeElement !== wInp) wInp.value = st.rawWeight;
+      if (syncInputs && rInp && document.activeElement !== rInp) rInp.value = st.rawReps;
+
+      const area = document.getElementById('orm-result-area');
+      if (!area) return;
+
+      if (st.rawWeight === '' || st.rawWeight === '.' || st.rawReps === '') {
+        area.innerHTML = `<div class="card-elevated" style="text-align:center;font-size:12px;color:var(--text-muted);padding:16px;">무게와 횟수를 입력하세요</div>`;
+        return;
+      }
+
+      const wRes = sanitizeNumericInput(st.rawWeight, 0, LIMITS.MAX_1RM_KG, 0);
+      const rRes = sanitizeNumericInput(st.rawReps, LIMITS.MIN_1RM_REPS, LIMITS.MAX_1RM_REPS, 1);
+      const safeW = wRes.value;
+      const safeR = Math.round(rRes.value);
+      const epley = calc1RM(safeW, safeR);
+      const brzycki = calcBrzycki1RM(safeW, safeR);
+      const avg1RM = safeW > 0 ? Math.round(((epley + brzycki) / 2) * 10) / 10 : 0;
+
+      let warnHtml = '';
+      if (wRes.clampedHigh || rRes.clampedHigh || rRes.clampedLow) {
+        warnHtml = `<div class="warn-banner">⚠️ 최대 ${LIMITS.MAX_1RM_KG}kg / ${LIMITS.MIN_1RM_REPS}~${LIMITS.MAX_1RM_REPS}회 기준으로 계산됩니다</div>`;
+      }
 
       const pcts = [95, 90, 85, 80, 75, 70, 65, 60, 55, 50];
       const rows = pcts.map(p => {
@@ -1936,26 +2126,8 @@
         `;
       }).join('');
 
-      host.innerHTML = `
-        <div class="row-between">
-          <h2 style="margin:0;font-size:15px;font-weight:900;">🧮 1RM & 훈련 중량표 계산기</h2>
-          <span class="badge badge-mint tnum">1~30회 지원</span>
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <label for="orm_weight" style="font-size:11px;font-weight:800;color:var(--text-muted);">수행 중량 (0~500 kg)</label>
-            <input type="number" id="orm_weight" data-orm="weight" class="input tnum" min="0" max="${LIMITS.MAX_1RM_KG}" step="2.5" value="${st.weight}" style="margin-top:4px;font-weight:900;" />
-          </div>
-          <div>
-            <label for="orm_reps" style="font-size:11px;font-weight:800;color:var(--text-muted);">반복 횟수 (1~30 회)</label>
-            <input type="number" id="orm_reps" data-orm="reps" class="input tnum" min="${LIMITS.MIN_1RM_REPS}" max="${LIMITS.MAX_1RM_REPS}" step="1" value="${st.reps}" style="margin-top:4px;font-weight:900;" />
-          </div>
-        </div>
-
-        ${st.repsClampedWarn ? `<div class="warn-banner">⚠️ 정확한 1RM 추정을 위해 1~30회까지 지원합니다</div>` : ''}
-        ${st.weightClampedWarn ? `<div class="warn-banner">⚠️ 중량은 최대 ${LIMITS.MAX_1RM_KG}kg까지 입력할 수 있습니다</div>` : ''}
-
+      area.innerHTML = `
+        ${warnHtml}
         <div class="card-elevated row-between" style="border-color:var(--mint-border);background:var(--mint-soft);">
           <div>
             <div style="font-size:11px;font-weight:800;color:var(--mint-text);">추정 1RM (Epley · Brzycki 평균)</div>
@@ -1963,7 +2135,6 @@
           </div>
           <span class="tnum" style="font-size:21px;font-weight:900;color:var(--mint-text);">${avg1RM.toFixed(1)} kg</span>
         </div>
-
         <div class="grid-2">${rows}</div>
       `;
     }
@@ -1971,30 +2142,78 @@
     function bindOneRmHost() {
       const host = document.getElementById('toolsOneRmHost');
       if (!host) return;
-      host.addEventListener('keydown', (e) => {
-        if (e.target.matches('input[data-orm]') && ['e', 'E', '+', '-'].includes(e.key)) {
-          e.preventDefault();
-        }
-      });
+
       host.addEventListener('input', (e) => {
         const inp = e.target.closest('input[data-orm]');
         if (!inp) return;
         const field = inp.dataset.orm;
         if (field === 'weight') {
-          const res = sanitizeNumericInput(inp.value, 0, LIMITS.MAX_1RM_KG, 0);
-          state.oneRmCalc.weight = res.value;
-          state.oneRmCalc.weightClampedWarn = res.clampedHigh;
+          const filtered = filterDecimalText(inp.value);
+          if (filtered !== inp.value) inp.value = filtered;
+          state.oneRmCalc.rawWeight = filtered;
+          state.oneRmCalc.weight = filtered && filtered !== '.' ? sanitizeNumericInput(filtered, 0, LIMITS.MAX_1RM_KG, 0).value : 0;
         } else if (field === 'reps') {
-          const res = sanitizeNumericInput(inp.value, LIMITS.MIN_1RM_REPS, LIMITS.MAX_1RM_REPS, 1);
-          state.oneRmCalc.reps = Math.round(res.value);
-          state.oneRmCalc.repsClampedWarn = res.clampedHigh || res.clampedLow;
+          const filtered = filterIntegerText(inp.value);
+          if (filtered !== inp.value) inp.value = filtered;
+          state.oneRmCalc.rawReps = filtered;
+          state.oneRmCalc.reps = filtered ? Math.round(sanitizeNumericInput(filtered, LIMITS.MIN_1RM_REPS, LIMITS.MAX_1RM_REPS, 1).value) : 0;
         }
-        const activeId = inp.id;
-        renderOneRmWidget();
-        const ref = document.getElementById(activeId);
-        if (ref) {
-          ref.focus();
-          try { ref.setSelectionRange(String(ref.value).length, String(ref.value).length); } catch (err) {}
+        renderOneRmWidget(false);
+      });
+
+      const commitOneRmInput = (inp) => {
+        const field = inp.dataset.orm;
+        if (field === 'weight') {
+          const v = inp.value === '' || inp.value === '.' ? 0 : sanitizeNumericInput(inp.value, 0, LIMITS.MAX_1RM_KG, 0).value;
+          state.oneRmCalc.weight = v;
+          state.oneRmCalc.rawWeight = String(v);
+          inp.value = state.oneRmCalc.rawWeight;
+        } else if (field === 'reps') {
+          const v = Math.round(sanitizeNumericInput(inp.value || 1, LIMITS.MIN_1RM_REPS, LIMITS.MAX_1RM_REPS, 1).value);
+          state.oneRmCalc.reps = v;
+          state.oneRmCalc.rawReps = String(v);
+          inp.value = state.oneRmCalc.rawReps;
+        }
+        renderOneRmWidget(true);
+      };
+
+      host.addEventListener('blur', (e) => {
+        const inp = e.target.closest('input[data-orm]');
+        if (inp) commitOneRmInput(inp);
+      }, true);
+
+      host.addEventListener('keydown', (e) => {
+        const inp = e.target.closest('input[data-orm]');
+        if (inp && e.key === 'Enter') {
+          commitOneRmInput(inp);
+          inp.blur();
+        }
+      });
+
+      host.addEventListener('click', (e) => {
+        const adj = e.target.closest('button[data-orm-adj]');
+        if (adj) {
+          const delta = Number(adj.dataset.delta) || 0;
+          if (adj.dataset.ormAdj === 'w') {
+            const v = sanitizeNumericInput(Math.round((state.oneRmCalc.weight + delta) * 10) / 10, 0, LIMITS.MAX_1RM_KG, 0).value;
+            state.oneRmCalc.weight = v;
+            state.oneRmCalc.rawWeight = String(v);
+          } else {
+            const v = Math.round(sanitizeNumericInput(state.oneRmCalc.reps + delta, LIMITS.MIN_1RM_REPS, LIMITS.MAX_1RM_REPS, 1).value);
+            state.oneRmCalc.reps = v;
+            state.oneRmCalc.rawReps = String(v);
+          }
+          renderOneRmWidget(true);
+          return;
+        }
+        const pre = e.target.closest('button[data-orm-preset]');
+        if (pre) {
+          const [w, r] = pre.dataset.ormPreset.split(',').map(Number);
+          state.oneRmCalc.weight = w;
+          state.oneRmCalc.rawWeight = String(w);
+          state.oneRmCalc.reps = r;
+          state.oneRmCalc.rawReps = String(r);
+          renderOneRmWidget(true);
         }
       });
     }
@@ -2177,6 +2396,8 @@
         isRest: !!tpl.isRest,
         swappedFrom,
         elapsedSec: 0,
+        elapsedBaseSec: 0,
+        workoutStartTime: null,
         timerRunning: false,
         cardio: { type: '인클라인 걷기', incline: 10, speed: 5.0, min: 0, kcal: 0 },
         exercises: (tpl.exercises || []).map(ex => ({
@@ -2231,11 +2452,24 @@
         const today = getTodayStr();
         if (saved && saved.date === today) {
           state.session = saved;
-          state.session.timerRunning = false;
+          if (typeof state.session.elapsedBaseSec !== 'number') {
+            state.session.elapsedBaseSec = Number(state.session.elapsedSec) || 0;
+          }
+          if (state.session.timerRunning && state.session.workoutStartTime) {
+            state.session.elapsedSec = getLiveWorkoutElapsedSec();
+          } else {
+            state.session.timerRunning = false;
+            state.session.workoutStartTime = null;
+          }
         } else {
           const tpl = state.schedule.find(d => d.dayIndex === getIsoDay(today)) || state.schedule[0];
           state.session = createSessionFromDay(tpl);
           saveAll();
+        }
+        // 백그라운드 복귀 대비 휴식 타이머 상태 복원
+        const savedRest = JSON.parse(localStorage.getItem(LS.REST_TMR) || 'null');
+        if (savedRest && savedRest.active && savedRest.endTime) {
+          state.restTimer = savedRest;
         }
       } catch (e) {
         state.schedule = getDefaultSchedule();
@@ -2243,8 +2477,18 @@
       }
     }
 
+    function getLiveWorkoutElapsedSec() {
+      const s = state.session;
+      if (!s) return 0;
+      const base = Number(s.elapsedBaseSec ?? s.elapsedSec ?? 0);
+      if (s.timerRunning && s.workoutStartTime) {
+        return Math.max(0, base + Math.floor((Date.now() - s.workoutStartTime) / 1000));
+      }
+      return base;
+    }
+
     /* =========================================================================
-       9. 테마 · 휴식 타이머 · 모달 · 토스트
+       9. 테마 · 시스템 알림(상단바) · 초정밀 타임스탬프/Worker 휴식 타이머 · Wake Lock
        ========================================================================= */
     function getResolvedTheme(mode) {
       const m = mode || state.settings.themeMode || 'dark';
@@ -2273,39 +2517,251 @@
               const o = ctx.createOscillator(), g = ctx.createGain();
               o.frequency.setValueAtTime(f, now + i * 0.11);
               g.gain.setValueAtTime(0.001, now + i * 0.11);
-              g.gain.exponentialRampToValueAtTime(0.13, now + i * 0.11 + 0.02);
-              g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.2);
+              g.gain.exponentialRampToValueAtTime(0.14, now + i * 0.11 + 0.02);
+              g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.22);
               o.connect(g); g.connect(ctx.destination);
-              o.start(now + i * 0.11); o.stop(now + i * 0.11 + 0.22);
+              o.start(now + i * 0.11); o.stop(now + i * 0.11 + 0.24);
             });
           }
         } catch (e) {}
       }
       if (state.settings.vibrate && navigator.vibrate) {
-        try { navigator.vibrate([150, 70, 150]); } catch (e) {}
+        try { navigator.vibrate([300, 120, 300, 120, 450]); } catch (e) {}
       }
     }
 
-    function startRestTimer(sec = state.settings.restSec) {
-      stopRestTimer();
-      state.restRemaining = Number(sec) || 90;
-      document.getElementById('restBanner').classList.add('active');
-      document.getElementById('restTimeText').textContent = fmtMMSS(state.restRemaining);
-      state.restInterval = setInterval(() => {
-        state.restRemaining--;
-        if (state.restRemaining <= 0) {
-          stopRestTimer();
-          playBeep();
-          showToast('🔔 휴식 끝! 다음 세트 시작하세요 💪');
-        } else {
-          document.getElementById('restTimeText').textContent = fmtMMSS(state.restRemaining);
-        }
-      }, 1000);
+    function buildNotifIcon() {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 192; c.height = 192;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.roundRect(0, 0, 192, 192, 42);
+        ctx.fill();
+        ctx.fillStyle = '#041d15';
+        ctx.fillRect(46, 86, 100, 20);
+        ctx.fillRect(30, 56, 22, 80);
+        ctx.fillRect(140, 56, 22, 80);
+        ctx.fillRect(16, 68, 12, 56);
+        ctx.fillRect(164, 68, 12, 56);
+        state.notifIconUrl = c.toDataURL('image/png');
+      } catch (e) {
+        state.notifIconUrl = '';
+      }
     }
+
+    async function registerServiceWorkerQuietly() {
+      if (!('serviceWorker' in navigator)) return;
+      try {
+        const reg = await navigator.serviceWorker.register('./sw.js');
+        state.swReg = reg;
+        updateNotifStatusUI();
+      } catch (e) {
+        // 404 또는 미리보기 샌드박스 환경에서는 조용히 무시
+      }
+    }
+
+    function getNotifStatusInfo() {
+      if (!('Notification' in window)) {
+        return { code: 'UNSUPPORTED', badge: 'ℹ️ 미리보기 제한', cls: 'badge-neutral', desc: '이 환경에서는 브라우저 알림 API가 제한되어 앱 내 배너·소리·진동으로 알려드려요.' };
+      }
+      if (Notification.permission === 'granted') {
+        const viaSw = state.swReg ? ' (SW 상단바 연동됨)' : '';
+        return { code: 'GRANTED', badge: '✅ 상단바 알림 허용됨', cls: 'badge-mint', desc: `휴식 종료 시 핸드폰 상단 알림창으로 알림이 뜹니다.${viaSw}` };
+      }
+      if (Notification.permission === 'denied') {
+        return { code: 'DENIED', badge: '🚫 브라우저에서 차단됨', cls: 'badge-red', desc: '크롬 주소창 왼쪽 자물쇠(설정) → 권한 → 알림을 허용으로 변경해 주세요.' };
+      }
+      return { code: 'DEFAULT', badge: '🔔 권한 필요', cls: 'badge-amber', desc: '아래 [🔔 알림 켜기] 버튼을 눌러 상단바 알림 권한을 허용해 주세요.' };
+    }
+
+    function updateNotifStatusUI() {
+      const info = getNotifStatusInfo();
+      const badge = document.getElementById('notifStatusBadge');
+      const desc = document.getElementById('notifStatusDesc');
+      const mini = document.getElementById('restNotifMiniBadge');
+      if (badge) { badge.textContent = info.badge; badge.className = `badge ${info.cls}`; }
+      if (desc) desc.textContent = info.desc;
+      if (mini) mini.textContent = info.code === 'GRANTED' ? '🔔상단바ON' : '';
+    }
+
+    async function requestNotifPermission() {
+      if (!('Notification' in window)) {
+        showToast('ℹ️ 미리보기 창에서는 상단바 알림이 제한됩니다. Chrome에서 열어주세요.');
+        return false;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        updateNotifStatusUI();
+        if (perm === 'granted') {
+          showToast('✅ 핸드폰 상단바 알림이 허용되었어요!');
+          return true;
+        }
+        showToast('🚫 알림 권한이 거부되었습니다. 브라우저 설정에서 허용해 주세요.');
+        return false;
+      } catch (e) {
+        showToast('ℹ️ 현재 환경에서는 알림 권한 요청이 제한됩니다.');
+        return false;
+      }
+    }
+
+    async function sendSystemNotification(title, body) {
+      playBeep();
+      showToast(`🔔 ${title} — ${body}`, 4500);
+
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const opts = {
+        body,
+        icon: state.notifIconUrl || undefined,
+        badge: state.notifIconUrl || undefined,
+        tag: 'fitroom-rest-done',
+        renotify: true,
+        requireInteraction: true,
+        vibrate: [300, 120, 300, 120, 450]
+      };
+
+      try {
+        let reg = state.swReg;
+        if (!reg && 'serviceWorker' in navigator) {
+          reg = await navigator.serviceWorker.getRegistration();
+          if (reg) state.swReg = reg;
+        }
+        if (reg && typeof reg.showNotification === 'function') {
+          await reg.showNotification(title, opts);
+          return;
+        }
+      } catch (e) {}
+
+      try {
+        new Notification(title, opts);
+      } catch (e) {}
+    }
+
+    async function acquireWakeLockIfNeeded() {
+      if (!state.settings.wakeLock || !('wakeLock' in navigator)) return;
+      try {
+        if (!state.wakeLockSentinel) {
+          state.wakeLockSentinel = await navigator.wakeLock.request('screen');
+          state.wakeLockSentinel.addEventListener('release', () => { state.wakeLockSentinel = null; });
+        }
+      } catch (e) {}
+    }
+
+    async function releaseWakeLock() {
+      if (state.wakeLockSentinel) {
+        try { await state.wakeLockSentinel.release(); } catch (e) {}
+        state.wakeLockSentinel = null;
+      }
+    }
+
+    function saveRestTimerState() {
+      try { localStorage.setItem(LS.REST_TMR, JSON.stringify(state.restTimer)); } catch (e) {}
+    }
+
+    function ensureRestWorker() {
+      if (state.restWorker) return state.restWorker;
+      try {
+        const code = `
+          let id = null;
+          self.onmessage = (e) => {
+            if (e.data === 'START') {
+              if (id) clearInterval(id);
+              id = setInterval(() => self.postMessage('TICK'), 250);
+            } else if (e.data === 'STOP') {
+              if (id) clearInterval(id);
+              id = null;
+            }
+          };
+        `;
+        const blob = new Blob([code], { type: 'application/javascript' });
+        const w = new Worker(URL.createObjectURL(blob));
+        w.onmessage = () => syncRestTimer();
+        state.restWorker = w;
+        return w;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function syncRestTimer() {
+      const rt = state.restTimer;
+      if (!rt || !rt.active) {
+        document.getElementById('restBanner')?.classList.remove('active');
+        return;
+      }
+      const rem = Math.max(0, Math.ceil((rt.endTime - Date.now()) / 1000));
+      state.restRemaining = rem;
+
+      if (rem <= 0) {
+        const shouldNotify = !rt.notified;
+        rt.active = false;
+        rt.notified = true;
+        saveRestTimerState();
+        stopRestTickers();
+        releaseWakeLock();
+        document.getElementById('restBanner')?.classList.remove('active');
+        if (shouldNotify) {
+          const exLabel = rt.exerciseName ? `[${rt.exerciseName}] ` : '';
+          sendSystemNotification('휴식 종료! 다음 세트 시작 💪', `${exLabel}${rt.totalSec}초 휴식이 끝났습니다.`);
+        }
+      } else {
+        document.getElementById('restBanner')?.classList.add('active');
+        const el = document.getElementById('restTimeText');
+        if (el) el.textContent = fmtMMSS(rem);
+      }
+    }
+
+    function stopRestTickers() {
+      if (state.restWorker) {
+        try { state.restWorker.postMessage('STOP'); } catch (e) {}
+      }
+      if (state.restInterval) {
+        clearInterval(state.restInterval);
+        state.restInterval = null;
+      }
+    }
+
+    function startRestTimer(sec = state.settings.restSec, exerciseName = '') {
+      const safeSec = Math.max(1, Math.min(600, Math.round(Number(sec) || 90)));
+      state.restTimer = {
+        active: true,
+        endTime: Date.now() + safeSec * 1000,
+        totalSec: safeSec,
+        exerciseName: exerciseName || '',
+        notified: false
+      };
+      saveRestTimerState();
+      acquireWakeLockIfNeeded();
+      updateNotifStatusUI();
+      syncRestTimer();
+
+      stopRestTickers();
+      const w = ensureRestWorker();
+      if (w) {
+        w.postMessage('START');
+      } else {
+        state.restInterval = setInterval(syncRestTimer, 250);
+      }
+    }
+
+    function adjustRestTimer(deltaSec) {
+      if (!state.restTimer.active) return;
+      const now = Date.now();
+      const nextEnd = Math.max(now + 5000, Math.min(now + 600000, state.restTimer.endTime + deltaSec * 1000));
+      state.restTimer.endTime = nextEnd;
+      saveRestTimerState();
+      syncRestTimer();
+    }
+
     function stopRestTimer() {
-      if (state.restInterval) { clearInterval(state.restInterval); state.restInterval = null; }
+      state.restTimer.active = false;
+      state.restTimer.notified = true;
       state.restRemaining = 0;
-      document.getElementById('restBanner').classList.remove('active');
+      saveRestTimerState();
+      stopRestTickers();
+      releaseWakeLock();
+      document.getElementById('restBanner')?.classList.remove('active');
     }
 
     function openModal(id) { document.getElementById(id)?.classList.add('open'); }
@@ -2417,6 +2873,7 @@
       document.getElementById('liveSetsText').textContent = `${done} / ${total}`;
       document.getElementById('liveVolumeText').textContent = formatCompactVolume(vol);
       document.getElementById('liveProgressBar').style.width = `${total > 0 ? Math.round((done / total) * 100) : 0}%`;
+      s.elapsedSec = getLiveWorkoutElapsedSec();
       document.getElementById('elapsedToggleBtn').textContent = `${s.timerRunning ? '⏸' : '▶'} ${fmtMMSS(s.elapsedSec)}`;
       document.getElementById('quickRestBtn').textContent = `⏱️ ${state.settings.restSec}초`;
     }
@@ -2560,12 +3017,12 @@
               <button type="button" data-setact="cycleType" data-ex="${exIdx}" data-s="${sIdx}" class="type-btn type-${st.t}" title="세트 타입 변경">${st.t}</button>
               <div class="stepper">
                 <button type="button" data-setact="kgM" data-ex="${exIdx}" data-s="${sIdx}">−</button>
-                <input type="number" step="0.5" min="0" max="${LIMITS.MAX_SET_KG}" value="${st.kg}" data-setinp="kg" data-ex="${exIdx}" data-s="${sIdx}" class="tnum" aria-label="kg" />
+                <input type="text" inputmode="decimal" autocomplete="off" value="${st.kg}" data-setinp="kg" data-ex="${exIdx}" data-s="${sIdx}" class="tnum" aria-label="kg" />
                 <button type="button" data-setact="kgP" data-ex="${exIdx}" data-s="${sIdx}">＋</button>
               </div>
               <div class="stepper">
                 <button type="button" data-setact="repM" data-ex="${exIdx}" data-s="${sIdx}">−</button>
-                <input type="number" step="1" min="0" max="${LIMITS.MAX_SET_REPS}" value="${st.reps}" data-setinp="reps" data-ex="${exIdx}" data-s="${sIdx}" class="tnum" aria-label="reps" />
+                <input type="text" inputmode="numeric" autocomplete="off" value="${st.reps}" data-setinp="reps" data-ex="${exIdx}" data-s="${sIdx}" class="tnum" aria-label="reps" />
                 <button type="button" data-setact="repP" data-ex="${exIdx}" data-s="${sIdx}">＋</button>
               </div>
               <button type="button" data-setact="rpe" data-ex="${exIdx}" data-s="${sIdx}" class="rpe-btn ${st.rpe ? 'has-rpe' : ''}">${st.rpe ? 'R' + st.rpe : 'RPE'}</button>
@@ -2758,7 +3215,7 @@
         date: s.date,
         dayIndex: s.dayIndex,
         title: s.title,
-        durationSec: s.elapsedSec || 3000,
+        durationSec: getLiveWorkoutElapsedSec() || 3000,
         totalVolume: Math.round(totalVol),
         completedSets: doneSets,
         cardio: { ...s.cardio },
@@ -2772,6 +3229,8 @@
       state.history.sort((a, b) => b.date.localeCompare(a.date));
 
       if (state.elapsedInterval) { clearInterval(state.elapsedInterval); state.elapsedInterval = null; }
+      s.elapsedBaseSec = getLiveWorkoutElapsedSec();
+      s.workoutStartTime = null;
       s.timerRunning = false;
       stopRestTimer();
       saveAll();
@@ -3137,8 +3596,9 @@
        17. TAB 5: ⚙️ 루틴·도구 렌더링
        ========================================================================= */
     function renderToolsTab() {
-      renderPlateCalculatorWidget('toolsPlateHost', 'tp');
-      renderOneRmWidget();
+      renderPlateCalculatorWidget('toolsPlateHost', 'tp', true);
+      renderOneRmWidget(true);
+      updateNotifStatusUI();
 
       document.getElementById('routineDayPills').innerHTML = state.schedule.map(d => `
         <button type="button" data-rtday="${d.dayIndex}" class="pill ${state.routineEditDay === d.dayIndex ? 'active' : ''}">${d.dayKor} · ${d.isRest ? '휴식' : d.title.split(' ')[0]}</button>
@@ -3164,6 +3624,7 @@
       }
 
       document.getElementById('setAutoRest').checked = !!state.settings.autoRest;
+      document.getElementById('setWakeLock').checked = !!state.settings.wakeLock;
       document.getElementById('setSound').checked = !!state.settings.sound;
       document.getElementById('setVibrate').checked = !!state.settings.vibrate;
       document.querySelectorAll('#setRestSecGroup button').forEach(b => {
@@ -3175,15 +3636,27 @@
     }
 
     /* =========================================================================
-       18. 전체 이벤트 바인딩 & 글로벌 숫자 입력 가드
+       18. 전체 이벤트 바인딩 & 백그라운드 복귀 동기화
        ========================================================================= */
     function bindAllEvents() {
-      // 모든 .num-guard 숫자 입력에서 과학적 표기법/부호 키 입력 차단
+      // 모든 type="number" 입력에서 과학적 표기법/부호 키 입력 차단
       document.addEventListener('keydown', (e) => {
         if (e.target.matches('input[type="number"]') && ['e', 'E', '+', '-'].includes(e.key)) {
           e.preventDefault();
         }
       });
+
+      // 백그라운드 복귀 / 화면 켜짐 즉시 타임스탬프 동기화
+      const onResumeForeground = () => {
+        syncRestTimer();
+        if (state.session && state.session.timerRunning) updateLiveBar();
+        if (state.restTimer.active && state.settings.wakeLock) acquireWakeLockIfNeeded();
+      };
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') onResumeForeground();
+      });
+      window.addEventListener('focus', onResumeForeground);
+      window.addEventListener('pageshow', onResumeForeground);
 
       // 원판 계산기 공유 엔진 바인딩 (헤더 모달 + 도구 탭)
       bindPlateCalculatorHost('toolsPlateHost');
@@ -3196,22 +3669,16 @@
         applyTheme(next, true);
       });
       document.getElementById('headerTimerBtn').addEventListener('click', () => {
-        if (state.restRemaining > 0) stopRestTimer(); else startRestTimer(state.settings.restSec);
+        if (state.restTimer.active) stopRestTimer(); else startRestTimer(state.settings.restSec);
       });
       document.getElementById('headerPlateBtn').addEventListener('click', () => {
         openModal('plateModal');
-        renderPlateCalculatorWidget('modalPlateHost', 'mp');
+        renderPlateCalculatorWidget('modalPlateHost', 'mp', true);
       });
 
       // 휴식 배너
-      document.getElementById('restMinusBtn').addEventListener('click', () => {
-        state.restRemaining = Math.max(5, state.restRemaining - 15);
-        document.getElementById('restTimeText').textContent = fmtMMSS(state.restRemaining);
-      });
-      document.getElementById('restPlusBtn').addEventListener('click', () => {
-        state.restRemaining = Math.min(600, state.restRemaining + 15);
-        document.getElementById('restTimeText').textContent = fmtMMSS(state.restRemaining);
-      });
+      document.getElementById('restMinusBtn').addEventListener('click', () => adjustRestTimer(-15));
+      document.getElementById('restPlusBtn').addEventListener('click', () => adjustRestTimer(15));
       document.getElementById('restStopBtn').addEventListener('click', stopRestTimer);
 
       // 하단 5탭
@@ -3253,16 +3720,23 @@
       });
 
       document.getElementById('elapsedToggleBtn').addEventListener('click', () => {
-        state.session.timerRunning = !state.session.timerRunning;
-        if (state.session.timerRunning) {
+        const s = state.session;
+        if (!s.timerRunning) {
+          s.timerRunning = true;
+          s.workoutStartTime = Date.now();
           if (state.elapsedInterval) clearInterval(state.elapsedInterval);
           state.elapsedInterval = setInterval(() => {
-            state.session.elapsedSec++;
-            document.getElementById('elapsedToggleBtn').textContent = `⏸ ${fmtMMSS(state.session.elapsedSec)}`;
-          }, 1000);
+            s.elapsedSec = getLiveWorkoutElapsedSec();
+            document.getElementById('elapsedToggleBtn').textContent = `⏸ ${fmtMMSS(s.elapsedSec)}`;
+          }, 500);
         } else {
-          clearInterval(state.elapsedInterval); state.elapsedInterval = null; saveAll();
+          s.elapsedBaseSec = getLiveWorkoutElapsedSec();
+          s.elapsedSec = s.elapsedBaseSec;
+          s.workoutStartTime = null;
+          s.timerRunning = false;
+          if (state.elapsedInterval) { clearInterval(state.elapsedInterval); state.elapsedInterval = null; }
         }
+        saveAll();
         updateLiveBar();
       });
       document.getElementById('quickRestBtn').addEventListener('click', () => startRestTimer(state.settings.restSec));
@@ -3309,7 +3783,7 @@
           else if (act === 'check') {
             st.done = !st.done;
             if (st.done) {
-              if (state.settings.autoRest) startRestTimer(state.settings.restSec);
+              if (state.settings.autoRest) startRestTimer(state.settings.restSec, name);
               if (st.t !== 'W' && st.kg > 0) {
                 const best = getBestStatsForExercise(name);
                 const cur1RM = calc1RM(st.kg, st.reps);
@@ -3353,22 +3827,54 @@
         }
       });
 
-      tc.addEventListener('change', (e) => {
+      // 세트 입력: 입력 중에는 비파괴 필터링만, blur/Enter 시 안전 클램핑
+      tc.addEventListener('input', (e) => {
         const inp = e.target.closest('input[data-setinp]');
-        if (inp) {
-          const ex = state.session.exercises[Number(inp.dataset.ex)];
-          const sets = ex.useAlt && ex.alt ? ex.alt.sets : ex.mainSets;
-          const field = inp.dataset.setinp;
-          const maxLim = field === 'kg' ? LIMITS.MAX_SET_KG : LIMITS.MAX_SET_REPS;
-          const res = sanitizeNumericInput(inp.value, 0, maxLim, 0);
-          const finalVal = field === 'reps' ? Math.round(res.value) : Math.round(res.value * 10) / 10;
-          sets[Number(inp.dataset.s)][field] = finalVal;
-          inp.value = finalVal;
-          if (res.clampedHigh) {
-            showToast(field === 'kg' ? `⚠️ 세트 무게는 최대 ${LIMITS.MAX_SET_KG}kg까지 입력됩니다.` : `⚠️ 반복 횟수는 최대 ${LIMITS.MAX_SET_REPS}회까지 입력됩니다.`);
-          }
-          saveAll(); updateLiveBar(); return;
+        if (!inp) return;
+        const field = inp.dataset.setinp;
+        const filtered = field === 'kg' ? filterDecimalText(inp.value) : filterIntegerText(inp.value);
+        if (filtered !== inp.value) inp.value = filtered;
+        const ex = state.session.exercises[Number(inp.dataset.ex)];
+        const sets = ex.useAlt && ex.alt ? ex.alt.sets : ex.mainSets;
+        const maxLim = field === 'kg' ? LIMITS.MAX_SET_KG : LIMITS.MAX_SET_REPS;
+        if (filtered !== '' && filtered !== '.') {
+          const res = sanitizeNumericInput(filtered, 0, maxLim, 0);
+          sets[Number(inp.dataset.s)][field] = field === 'reps' ? Math.round(res.value) : Math.round(res.value * 10) / 10;
+          updateLiveBar();
         }
+      });
+
+      const commitSetInput = (inp) => {
+        const ex = state.session.exercises[Number(inp.dataset.ex)];
+        if (!ex) return;
+        const sets = ex.useAlt && ex.alt ? ex.alt.sets : ex.mainSets;
+        const field = inp.dataset.setinp;
+        const maxLim = field === 'kg' ? LIMITS.MAX_SET_KG : LIMITS.MAX_SET_REPS;
+        const res = sanitizeNumericInput(inp.value, 0, maxLim, 0);
+        const finalVal = field === 'reps' ? Math.round(res.value) : Math.round(res.value * 10) / 10;
+        sets[Number(inp.dataset.s)][field] = finalVal;
+        inp.value = String(finalVal);
+        if (res.clampedHigh) {
+          showToast(field === 'kg' ? `⚠️ 세트 무게는 최대 ${LIMITS.MAX_SET_KG}kg까지 입력됩니다.` : `⚠️ 반복 횟수는 최대 ${LIMITS.MAX_SET_REPS}회까지 입력됩니다.`);
+        }
+        saveAll();
+        updateLiveBar();
+      };
+
+      tc.addEventListener('blur', (e) => {
+        const inp = e.target.closest('input[data-setinp]');
+        if (inp) commitSetInput(inp);
+      }, true);
+
+      tc.addEventListener('keydown', (e) => {
+        const inp = e.target.closest('input[data-setinp]');
+        if (inp && e.key === 'Enter') {
+          commitSetInput(inp);
+          inp.blur();
+        }
+      });
+
+      tc.addEventListener('change', (e) => {
         const mm = e.target.closest('input[data-machinememo]');
         if (mm) { state.machineMemos[mm.dataset.machinememo] = mm.value.trim(); saveAll(); }
       });
@@ -3549,8 +4055,41 @@
         showToast(`✅ '${name}' 추가됨!`);
       });
 
-      // 설정 & 백업
+      // 설정 & 알림 & 백업
+      document.getElementById('reqNotifBtn').addEventListener('click', requestNotifPermission);
+      document.getElementById('testNotifNowBtn').addEventListener('click', async () => {
+        if ('Notification' in window && Notification.permission === 'default') {
+          await requestNotifPermission();
+        }
+        sendSystemNotification('핏룸 테스트 알림 🔔', '핸드폰 상단바 알림과 소리·진동이 정상 동작합니다!');
+      });
+      document.getElementById('testNotif5sBtn').addEventListener('click', async () => {
+        if ('Notification' in window && Notification.permission === 'default') {
+          await requestNotifPermission();
+        }
+        startRestTimer(5, '백그라운드 테스트');
+        showToast('⏱️ 5초 타이머 시작! 지금 홈 화면으로 내려서 상단바 알림을 확인해 보세요.');
+      });
+
+      document.getElementById('copySwJsBtn').addEventListener('click', () => {
+        copyText(SW_JS_CONTENT);
+        showToast('📋 sw.js 코드가 복사되었어요! index.html과 같은 폴더에 저장하세요.');
+      });
+      document.getElementById('downloadSwJsBtn').addEventListener('click', () => {
+        const blob = new Blob([SW_JS_CONTENT], { type: 'application/javascript' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'sw.js';
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        showToast('💾 sw.js 파일이 다운로드되었어요!');
+      });
+
       document.getElementById('setAutoRest').addEventListener('change', (e) => { state.settings.autoRest = e.target.checked; saveAll(); });
+      document.getElementById('setWakeLock').addEventListener('change', (e) => {
+        state.settings.wakeLock = e.target.checked;
+        saveAll();
+        if (!e.target.checked) releaseWakeLock();
+      });
       document.getElementById('setSound').addEventListener('change', (e) => { state.settings.sound = e.target.checked; saveAll(); });
       document.getElementById('setVibrate').addEventListener('change', (e) => { state.settings.vibrate = e.target.checked; saveAll(); });
       document.getElementById('setRestSecGroup').addEventListener('click', (e) => { const b = e.target.closest('button[data-sec]'); if (b) { state.settings.restSec = Number(b.dataset.sec); saveAll(); renderToolsTab(); } });
@@ -3621,10 +4160,21 @@
        ========================================================================= */
     document.addEventListener('DOMContentLoaded', () => {
       state.calSelectedDate = getTodayStr();
+      buildNotifIcon();
       loadAll();
       applyTheme(state.settings.themeMode, false);
       bindAllEvents();
       renderActiveTab();
+      updateNotifStatusUI();
+      registerServiceWorkerQuietly();
+      if (state.restTimer.active) {
+        syncRestTimer();
+        if (state.restTimer.active) {
+          const w = ensureRestWorker();
+          if (w) w.postMessage('START');
+          else state.restInterval = setInterval(syncRestTimer, 250);
+        }
+      }
       connectPhotoDB();
     });
   </script>
