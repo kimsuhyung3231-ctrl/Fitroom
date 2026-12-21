@@ -3295,29 +3295,35 @@ self.addEventListener('notificationclick', (e) => {
     }
 
     /* 완료한 세트의 무게(kg)·횟수(reps)·타입(t)을 루틴(state.schedule)의 같은 종목 기본 세트에 자동 반영.
-       - 해당 dayIndex뿐 아니라 schedule 전체에서 같은 종목명(name)을 가진 메인 sets·alt.sets 모두 갱신
-       - 세트 수가 바뀐 경우 세션의 세트 수에 맞추고(추가/삭제 반영), 체크하지 않은 세트는 기존 값 유지 */
+       - 해당 dayIndex 종목은 세션의 세트 수에 맞춰 덮어씀(세트 추가/삭제 반영, 체크 안 한 세트는 기존 값 유지)
+       - schedule 전체에서 같은 종목명(name)을 가진 다른 날의 메인 sets·alt.sets는 완료된 인덱스만 덮어씀(그 날의 세트 수는 유지) */
     function syncScheduleSetsFromSession(sess) {
       if (!sess || !Array.isArray(sess.exercises) || !Array.isArray(state.schedule)) return 0;
       let touched = 0;
+      const toSched = (st) => ({
+        t: st.t || 'N',
+        kg: sanitizeNumericInput(st.kg, 0, LIMITS.MAX_SET_KG, 0).value,
+        reps: Math.round(sanitizeNumericInput(st.reps, 0, LIMITS.MAX_SET_REPS, 0).value)
+      });
       sess.exercises.forEach(ex => {
         const isAlt = !!(ex.useAlt && ex.alt);
         const name = isAlt ? ex.alt.name : ex.name;
         const srcSets = (isAlt ? ex.alt.sets : ex.mainSets) || [];
         if (!srcSets.some(st => st && st.done)) return;
-        const buildNext = (dstSets) => srcSets.map((st, i) => {
+        const buildOwn = (dstSets) => srcSets.map((st, i) => {
           const old = Array.isArray(dstSets) ? dstSets[i] : null;
-          if (st && st.done) {
-            return {
-              t: st.t || 'N',
-              kg: sanitizeNumericInput(st.kg, 0, LIMITS.MAX_SET_KG, 0).value,
-              reps: Math.round(sanitizeNumericInput(st.reps, 0, LIMITS.MAX_SET_REPS, 0).value)
-            };
-          }
+          if (st && st.done) return toSched(st);
           if (old) return { t: old.t || 'N', kg: Number(old.kg) || 0, reps: Number(old.reps) || 10 };
           return { t: (st && st.t) || 'N', kg: Number(st && st.kg) || 0, reps: Number(st && st.reps) || 10 };
         });
+        const buildOther = (dstSets) => (Array.isArray(dstSets) ? dstSets : []).map((old, i) => {
+          const st = srcSets[i];
+          if (st && st.done) return toSched(st);
+          return { t: (old && old.t) || 'N', kg: Number(old && old.kg) || 0, reps: Number(old && old.reps) || 10 };
+        });
         state.schedule.forEach(day => {
+          const isOwnDay = !!day && day.dayIndex === sess.dayIndex;
+          const buildNext = isOwnDay ? buildOwn : buildOther;
           (day && day.exercises ? day.exercises : []).forEach(dex => {
             if (dex.name === name && Array.isArray(dex.sets)) { dex.sets = buildNext(dex.sets); touched++; }
             if (dex.alt && dex.alt.name === name && Array.isArray(dex.alt.sets)) { dex.alt.sets = buildNext(dex.alt.sets); touched++; }
