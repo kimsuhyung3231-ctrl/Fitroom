@@ -1442,12 +1442,11 @@
               sets: [{ t:'W', kg:20, reps:10 }, { t:'N', kg:30, reps:10 }, { t:'N', kg:40, reps:10 }, { t:'N', kg:50, reps:10 }, { t:'N', kg:50, reps:8 }, { t:'N', kg:60, reps:8 }]
             },
             {
-              id: 'd1_2', name: '시티드 로우', muscle: '등', target: '등 메인(두께) · 4세트 × 10회', bw: false,
-              sets: [{ t:'N', kg:70, reps:10 }, { t:'N', kg:70, reps:10 }, { t:'N', kg:70, reps:10 }, { t:'N', kg:70, reps:10 }],
-              alt: { name: '덤벨 로우', muscle: '등', target: '4세트 × 10회', bw: false, sets: [{ t:'N', kg:9, reps:10 }, { t:'N', kg:9, reps:10 }, { t:'N', kg:9, reps:10 }, { t:'N', kg:9, reps:10 }] }
+              id: 'd1_2', name: '덤벨 로우', muscle: '등', target: '등 - 두께 · 4세트 × 10회', bw: false,
+              sets: [{ t:'N', kg:9, reps:10 }, { t:'N', kg:9, reps:10 }, { t:'N', kg:9, reps:10 }, { t:'N', kg:9, reps:10 }]
             },
             {
-              id: 'd1_3', name: '렛풀다운', muscle: '등', target: '등 메인(넓이) · 4세트 × 10회', bw: false,
+              id: 'd1_3', name: '렛풀다운', muscle: '등', target: '등 - 넓이 · 4세트 × 10회', bw: false,
               sets: [{ t:'N', kg:50, reps:10 }, { t:'N', kg:55, reps:10 }, { t:'N', kg:55, reps:10 }, { t:'N', kg:55, reps:10 }]
             },
             {
@@ -1461,16 +1460,20 @@
           ]
         },
         {
-          dayIndex: 2, dayKor: '화', title: '하체 (Lower)', isRest: false,
+          dayIndex: 2, dayKor: '화', title: '하체 (Lower) — 주 1회 집중', isRest: false,
           exercises: [
             {
-              id: 'd2_1', name: '바벨 스쿼트', muscle: '하체', target: '5세트 × 8~10회 (웜업 포함)', bw: false,
-              sets: [{ t:'W', kg:20, reps:10 }, { t:'N', kg:30, reps:10 }, { t:'N', kg:30, reps:10 }, { t:'N', kg:30, reps:10 }, { t:'N', kg:30, reps:10 }, { t:'N', kg:30, reps:10 }]
+              id: 'd2_3', name: '레그 컬 (선피로)', muscle: '하체', target: '선피로 · 6세트 × 15회', bw: false,
+              sets: [{ t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }]
             },
-            { id: 'd2_2', name: '레그 프레스', muscle: '하체', target: '4세트 × 10회', bw: false, sets: [{ t:'N', kg:80, reps:10 }, { t:'N', kg:80, reps:10 }, { t:'N', kg:80, reps:10 }, { t:'N', kg:80, reps:10 }] },
-            { id: 'd2_3', name: '레그 컬', muscle: '하체', target: '4세트 × 15회', bw: false, sets: [{ t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }] },
-            { id: 'd2_4', name: '레그 익스텐션', muscle: '하체', target: '4세트 × 15회', bw: false, sets: [{ t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }] },
-            { id: 'd2_5', name: '힙 어브덕션', muscle: '하체', target: '3세트 × 15회', bw: false, sets: [{ t:'N', kg:35, reps:15 }, { t:'N', kg:35, reps:15 }, { t:'N', kg:35, reps:15 }] }
+            {
+              id: 'd2_2', name: '레그 프레스', muscle: '하체', target: '6세트 × 10회 · 마지막 2세트는 발 넓고 높게 배치', bw: false,
+              sets: [{ t:'N', kg:80, reps:10 }, { t:'N', kg:80, reps:10 }, { t:'N', kg:80, reps:10 }, { t:'N', kg:80, reps:10 }, { t:'N', kg:80, reps:10 }, { t:'N', kg:80, reps:10 }]
+            },
+            {
+              id: 'd2_4', name: '레그 익스텐션', muscle: '하체', target: '6세트 × 15회 · 30kg 또는 25kg', bw: false,
+              sets: [{ t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }]
+            }
           ]
         },
         { dayIndex: 3, dayKor: '수', title: '완전 휴식 (Rest)', isRest: true, exercises: [] },
@@ -1478,48 +1481,51 @@
           dayIndex: 4, dayKor: '목', title: '미는 날 (Push)', isRest: false,
           exercises: [
             {
-              id: 'd4_1', name: '인클라인 벤치 프레스 머신', muscle: '가슴', target: '5세트 × 10회', bw: false,
+              id: 'd4_1', name: '인클라인 스미스 머신 벤치', muscle: '가슴', target: '5세트 × 10회', bw: false,
               sets: [{ t:'W', kg:20, reps:10 }, { t:'N', kg:30, reps:10 }, { t:'N', kg:40, reps:10 }, { t:'N', kg:50, reps:10 }, { t:'N', kg:60, reps:10 }],
               alt: { name: '벤치 프레스', muscle: '가슴', target: '5세트 × 10회', bw: false, sets: [{ t:'W', kg:20, reps:20 }, { t:'N', kg:30, reps:10 }, { t:'N', kg:40, reps:10 }, { t:'N', kg:50, reps:10 }, { t:'N', kg:60, reps:10 }] }
             },
             {
-              id: 'd4_2', name: '펙덱 플라이', muscle: '가슴', target: '5세트 × 15회', bw: false,
+              id: 'd4_2', name: '펙덱 플라이', muscle: '가슴', target: '5세트 × 15회 (OR 푸쉬업 5세트)', bw: false,
               sets: [{ t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }],
               alt: { name: '푸쉬업', muscle: '가슴', target: '5세트 × 15회', bw: true, sets: [{ t:'N', kg:0, reps:15 }, { t:'N', kg:0, reps:15 }, { t:'N', kg:0, reps:15 }, { t:'N', kg:0, reps:15 }, { t:'N', kg:0, reps:15 }] }
             },
             { id: 'd4_3', name: '사이드 레터럴 레이즈', muscle: '어깨', target: '5세트 × 20회', bw: false, sets: [{ t:'N', kg:5, reps:20 }, { t:'N', kg:5, reps:20 }, { t:'N', kg:5, reps:20 }, { t:'N', kg:5, reps:20 }, { t:'N', kg:5, reps:20 }] },
             { id: 'd4_4', name: '케이블 푸쉬 다운', muscle: '삼두', target: '4세트 × 15회', bw: false, sets: [{ t:'N', kg:35, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }] },
             {
-              id: 'd4_5', name: '덤벨 킥백', muscle: '삼두', target: '3세트 × 15회', bw: false,
+              id: 'd4_5', name: '덤벨 킥백', muscle: '삼두', target: '3세트 × 15회 (OR 오버헤드 익스텐션)', bw: false,
               sets: [{ t:'N', kg:3, reps:15 }, { t:'N', kg:3, reps:15 }, { t:'N', kg:3, reps:15 }],
               alt: { name: '오버헤드 익스텐션', muscle: '삼두', target: '3세트 × 15회', bw: false, sets: [{ t:'N', kg:10, reps:15 }, { t:'N', kg:10, reps:15 }, { t:'N', kg:10, reps:15 }] }
             }
           ]
         },
         {
-          dayIndex: 5, dayKor: '금', title: '당기는 날 (Pull)', isRest: false,
+          dayIndex: 5, dayKor: '금', title: '당기는 날 (Pull) + 유산소', isRest: false,
+          cardio: { type: '인클라인 걷기', incline: 15, speed: 4, min: 30 },
           exercises: [
-            { id: 'd5_1', name: '턱걸이', muscle: '등', target: '5세트 (가능한 횟수만큼)', bw: true, sets: [{ t:'N', kg:0, reps:5 }, { t:'N', kg:0, reps:4 }, { t:'N', kg:0, reps:3 }, { t:'N', kg:0, reps:2 }, { t:'N', kg:0, reps:1 }] },
+            { id: 'd5_1', name: '네거티브 턱걸이', muscle: '등', target: '5세트 · 점프 후 3~5초 버티며 내려오기', bw: true, sets: [{ t:'N', kg:0, reps:5 }, { t:'N', kg:0, reps:4 }, { t:'N', kg:0, reps:3 }, { t:'N', kg:0, reps:2 }, { t:'N', kg:0, reps:1 }] },
             { id: 'd5_2', name: '암풀다운', muscle: '등', target: '4세트 × 15회', bw: false, sets: [{ t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }] },
-            {
-              id: 'd5_3', name: '리버스 펙덱 플라이', muscle: '어깨', target: '후면 어깨 · 5세트 × 15회', bw: false,
-              sets: [{ t:'N', kg:20, reps:15 }, { t:'N', kg:20, reps:15 }, { t:'N', kg:20, reps:15 }, { t:'N', kg:20, reps:15 }, { t:'N', kg:20, reps:15 }],
-              alt: { name: '후면 레이즈', muscle: '어깨', target: '5세트 × 15회', bw: false, sets: [{ t:'N', kg:3, reps:15 }, { t:'N', kg:3, reps:15 }, { t:'N', kg:3, reps:15 }, { t:'N', kg:3, reps:15 }, { t:'N', kg:3, reps:15 }] }
-            },
+            { id: 'd5_3', name: '후면 레이즈', muscle: '어깨', target: '후면 어깨 · 5세트 × 15회', bw: false, sets: [{ t:'N', kg:3, reps:15 }, { t:'N', kg:3, reps:15 }, { t:'N', kg:3, reps:15 }, { t:'N', kg:3, reps:15 }, { t:'N', kg:3, reps:15 }] },
             { id: 'd5_4', name: '덤벨 컬', muscle: '이두', target: '4세트 × 20회', bw: false, sets: [{ t:'N', kg:5, reps:20 }, { t:'N', kg:5, reps:20 }, { t:'N', kg:5, reps:20 }, { t:'N', kg:5, reps:20 }] },
             { id: 'd5_5', name: '해머 컬', muscle: '이두', target: '3세트 × 20회', bw: false, sets: [{ t:'N', kg:5, reps:20 }, { t:'N', kg:5, reps:20 }, { t:'N', kg:5, reps:20 }] }
           ]
         },
         {
-          dayIndex: 6, dayKor: '토', title: '하체 날 (Legs)', isRest: false,
+          dayIndex: 6, dayKor: '토', title: '휴식 & 홈 코어·복근 (선택)', isRest: false,
           exercises: [
-            { id: 'd6_1', name: '레그 컬 (선피로)', muscle: '하체', target: '4세트 × 15회', bw: false, sets: [{ t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }] },
-            { id: 'd6_2', name: '레그 프레스', muscle: '하체', target: '5세트 × 15회', bw: false, sets: [{ t:'N', kg:80, reps:15 }, { t:'N', kg:80, reps:15 }, { t:'N', kg:80, reps:15 }, { t:'N', kg:80, reps:15 }, { t:'N', kg:80, reps:15 }] },
-            { id: 'd6_3', name: '레그 익스텐션', muscle: '하체', target: '4세트 × 15회', bw: false, sets: [{ t:'N', kg:25, reps:15 }, { t:'N', kg:25, reps:15 }, { t:'N', kg:25, reps:15 }, { t:'N', kg:25, reps:15 }] },
-            { id: 'd6_4', name: '힙 어브덕션', muscle: '하체', target: '3세트 × 15회', bw: false, sets: [{ t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }, { t:'N', kg:30, reps:15 }] }
+            { id: 'd6_1', name: '플랭크', muscle: '복근', target: '3세트 × 40~60초 · 목 중립 유지', bw: true, sets: [{ t:'N', kg:0, reps:45 }, { t:'N', kg:0, reps:45 }, { t:'N', kg:0, reps:45 }] },
+            { id: 'd6_2', name: '데드버그', muscle: '복근', target: '3세트 × 좌우 각 10회 · 허리 바닥 밀착', bw: true, sets: [{ t:'N', kg:0, reps:10 }, { t:'N', kg:0, reps:10 }, { t:'N', kg:0, reps:10 }] },
+            { id: 'd6_3', name: '누워서 레그 레이즈', muscle: '복근', target: '3세트 × 12~15회 · 고개 바닥에 내려놓고 진행', bw: true, sets: [{ t:'N', kg:0, reps:12 }, { t:'N', kg:0, reps:12 }, { t:'N', kg:0, reps:12 }] }
           ]
         },
-        { dayIndex: 7, dayKor: '일', title: '완전 휴식 (Rest)', isRest: true, exercises: [] }
+        {
+          dayIndex: 7, dayKor: '일', title: '휴식 & 홈 코어·복근 (선택)', isRest: false,
+          exercises: [
+            { id: 'd7_1', name: '플랭크', muscle: '복근', target: '3세트 × 40~60초 · 목 중립 유지', bw: true, sets: [{ t:'N', kg:0, reps:45 }, { t:'N', kg:0, reps:45 }, { t:'N', kg:0, reps:45 }] },
+            { id: 'd7_2', name: '데드버그', muscle: '복근', target: '3세트 × 좌우 각 10회 · 허리 바닥 밀착', bw: true, sets: [{ t:'N', kg:0, reps:10 }, { t:'N', kg:0, reps:10 }, { t:'N', kg:0, reps:10 }] },
+            { id: 'd7_3', name: '누워서 레그 레이즈', muscle: '복근', target: '3세트 × 12~15회 · 고개 바닥에 내려놓고 진행', bw: true, sets: [{ t:'N', kg:0, reps:12 }, { t:'N', kg:0, reps:12 }, { t:'N', kg:0, reps:12 }] }
+          ]
+        }
       ];
     }
 
@@ -2387,6 +2393,22 @@ self.addEventListener('notificationclick', (e) => {
       return res.sort((a, b) => b.date.localeCompare(a.date));
     }
 
+    function buildDefaultCardio(tpl) {
+      const c = (tpl && tpl.cardio) ? tpl.cardio : {};
+      const type = c.type || '인클라인 걷기';
+      const incline = (c.incline === undefined) ? 10 : (Number(c.incline) || 0);
+      const speed = (c.speed === undefined) ? 5.0 : (Number(c.speed) || 0);
+      const min = (c.min === undefined) ? 0 : (Number(c.min) || 0);
+      const weight = (Array.isArray(state.inbody) && state.inbody.length) ? (Number(state.inbody[state.inbody.length - 1].weight) || 73) : 73;
+      let met = 5.5;
+      if (type === '인클라인 걷기') met = 3.5 + incline * 0.35 + (speed - 4) * 0.4;
+      else if (type === '러닝') met = 6.5 + (speed - 6) * 0.8;
+      else if (type === '사이클') met = 5.0 + incline * 0.25;
+      else met = 8.5 + incline * 0.2;
+      const kcal = Math.max(0, Math.round(met * weight * 0.0175 * min));
+      return { type, incline, speed, min, kcal };
+    }
+
     function createSessionFromDay(tpl, swappedFrom = null) {
       const today = getTodayStr();
       return {
@@ -2399,7 +2421,7 @@ self.addEventListener('notificationclick', (e) => {
         elapsedBaseSec: 0,
         workoutStartTime: null,
         timerRunning: false,
-        cardio: { type: '인클라인 걷기', incline: 10, speed: 5.0, min: 0, kcal: 0 },
+        cardio: buildDefaultCardio(tpl),
         exercises: (tpl.exercises || []).map(ex => ({
           id: ex.id || ('ex_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
           name: ex.name,
@@ -2416,6 +2438,82 @@ self.addEventListener('notificationclick', (e) => {
       };
     }
 
+    /* 기본 루틴 2026-12-21 개편 마이그레이션.
+       기존 사용자의 fitroom_pro_schedule은 운동 기록·최고 중량·인바디·머신 메모를 건드리지 않고,
+       종목 구성만 새 기본 루틴으로 옮긴다. 같은 종목(id/이름 일치, 또는 이전 OR 대체 종목)의
+       기존 세트(무게·횟수)는 그대로 보존하고, 세트 수가 늘어난 종목은 마지막 세트 무게를 이어 붙인다. */
+    function migrateScheduleLegacy(saved) {
+      if (!Array.isArray(saved) || !saved.length) return null;
+      const d6 = saved.find(d => d && d.dayIndex === 6);
+      const d5 = saved.find(d => d && d.dayIndex === 5);
+      const d2 = saved.find(d => d && d.dayIndex === 2);
+      const legacy = !!(d6 && d6.title === '하체 날 (Legs)') ||
+        !!(d5 && d5.title === '당기는 날 (Pull)') ||
+        !!(d2 && d2.title === '하체 (Lower)') ||
+        saved.some(d => d && Array.isArray(d.exercises) && d.exercises.some(ex => ex && (
+          ['시티드 로우', '바벨 스쿼트', '힙 어브덕션', '리버스 펙덱 플라이', '인클라인 벤치 프레스 머신'].includes(ex.name) ||
+          (ex.alt && ['시티드 로우', '리버스 펙덱 플라이'].includes(ex.alt.name))
+        )));
+      if (!legacy) return null;
+      const defs = getDefaultSchedule();
+      const REMOVED = ['시티드 로우', '바벨 스쿼트', '힙 어브덕션', '리버스 펙덱 플라이'];
+      const clone = (o) => JSON.parse(JSON.stringify(o));
+      const fitSets = (oldSets, defSets) => defSets.map((ds, i) => {
+        const o = oldSets[Math.min(i, oldSets.length - 1)];
+        return { t: o.t || ds.t || 'N', kg: Number(o.kg) || 0, reps: Number(o.reps) || Number(ds.reps) || 10 };
+      });
+      return defs.map(defDay => {
+        const oldDay = saved.find(d => d && d.dayIndex === defDay.dayIndex);
+        if (!oldDay || !Array.isArray(oldDay.exercises)) return defDay;
+        if (defDay.dayIndex === 6 || defDay.dayIndex === 7) return defDay;
+        const usedOld = new Set();
+        const exs = defDay.exercises.map(defEx => {
+          let oi = oldDay.exercises.findIndex(e => e && e.id === defEx.id);
+          if (oi < 0) oi = oldDay.exercises.findIndex(e => e && e.name === defEx.name);
+          if (oi < 0) oi = oldDay.exercises.findIndex(e => e && e.alt && e.alt.name === defEx.name);
+          if (oi < 0) return defEx;
+          usedOld.add(oi);
+          const oldEx = oldDay.exercises[oi];
+          let src = oldEx;
+          if (oldEx.name !== defEx.name && oldEx.alt && oldEx.alt.name === defEx.name) src = oldEx.alt;
+          const out = clone(defEx);
+          if (src && Array.isArray(src.sets) && src.sets.length) out.sets = fitSets(src.sets, out.sets);
+          if (out.alt) {
+            const oldAlt = oldEx.alt && oldEx.alt.name === out.alt.name ? oldEx.alt
+              : (src && src.alt && src.alt.name === out.alt.name ? src.alt : null);
+            if (oldAlt && Array.isArray(oldAlt.sets) && oldAlt.sets.length) {
+              out.alt = clone(out.alt);
+              out.alt.sets = fitSets(oldAlt.sets, out.alt.sets);
+            }
+          }
+          return out;
+        });
+        oldDay.exercises.forEach((e, i) => {
+          if (!e || usedOld.has(i)) return;
+          const nm = e.name || '';
+          if (REMOVED.includes(nm)) return;
+          if (defDay.exercises.some(de => de.name === nm)) return;
+          exs.push(clone(e));
+        });
+        const outDay = clone(defDay);
+        outDay.exercises = exs;
+        return outDay;
+      });
+    }
+
+    function isUntouchedSession(s) {
+      if (!s || !Array.isArray(s.exercises)) return false;
+      if (s.timerRunning || s.workoutStartTime) return false;
+      if ((Number(s.elapsedSec) || 0) > 0 || (Number(s.elapsedBaseSec) || 0) > 0) return false;
+      const c = s.cardio || {};
+      if ((Number(c.min) || 0) > 0) return false;
+      if ((c.incline === undefined ? 10 : Number(c.incline)) !== 10) return false;
+      if ((c.speed === undefined ? 5 : Number(c.speed)) !== 5) return false;
+      return s.exercises.every(ex => ex && !ex.useAlt &&
+        (ex.mainSets || []).every(st => !st.done && !st.rpe) &&
+        (!ex.alt || (ex.alt.sets || []).every(st => !st.done && !st.rpe)));
+    }
+
     function loadAll() {
       if (localStorage.getItem(LS.INIT) !== '1') {
         state.schedule = getDefaultSchedule();
@@ -2428,7 +2526,6 @@ self.addEventListener('notificationclick', (e) => {
         ];
         state.machineMemos = {
           '벤치 프레스 머신': '의자 높이 4칸 · 그립 중앙',
-          '시티드 로우': '가슴 패드 3칸 · 좁은 그립',
           '레그 프레스': '발 위치 중앙 · 등받이 2칸'
         };
         const tpl = state.schedule.find(d => d.dayIndex === getIsoDay(today)) || state.schedule[0];
@@ -2437,7 +2534,15 @@ self.addEventListener('notificationclick', (e) => {
         return;
       }
       try {
-        state.schedule = JSON.parse(localStorage.getItem(LS.SCHEDULE) || 'null') || getDefaultSchedule();
+        const savedSchedule = JSON.parse(localStorage.getItem(LS.SCHEDULE) || 'null');
+        let scheduleMigrated = false;
+        if (Array.isArray(savedSchedule)) {
+          const migrated = migrateScheduleLegacy(savedSchedule);
+          if (migrated) { state.schedule = migrated; scheduleMigrated = true; }
+          else state.schedule = savedSchedule;
+        } else {
+          state.schedule = getDefaultSchedule();
+        }
         state.history = JSON.parse(localStorage.getItem(LS.HISTORY) || '[]');
         state.inbody = JSON.parse(localStorage.getItem(LS.INBODY) || '[]');
         state.bodyPhotos = JSON.parse(localStorage.getItem(LS.BODYMETA) || '[]');
@@ -2450,22 +2555,27 @@ self.addEventListener('notificationclick', (e) => {
         }
         const saved = JSON.parse(localStorage.getItem(LS.SESSION) || 'null');
         const today = getTodayStr();
+        const tplToday = state.schedule.find(d => d.dayIndex === getIsoDay(today)) || state.schedule[0];
         if (saved && saved.date === today) {
-          state.session = saved;
-          if (typeof state.session.elapsedBaseSec !== 'number') {
-            state.session.elapsedBaseSec = Number(state.session.elapsedSec) || 0;
-          }
-          if (state.session.timerRunning && state.session.workoutStartTime) {
-            state.session.elapsedSec = getLiveWorkoutElapsedSec();
+          if (scheduleMigrated && saved.swappedFrom == null && saved.dayIndex === tplToday.dayIndex && isUntouchedSession(saved)) {
+            state.session = createSessionFromDay(tplToday);
           } else {
-            state.session.timerRunning = false;
-            state.session.workoutStartTime = null;
+            state.session = saved;
+            if (typeof state.session.elapsedBaseSec !== 'number') {
+              state.session.elapsedBaseSec = Number(state.session.elapsedSec) || 0;
+            }
+            if (state.session.timerRunning && state.session.workoutStartTime) {
+              state.session.elapsedSec = getLiveWorkoutElapsedSec();
+            } else {
+              state.session.timerRunning = false;
+              state.session.workoutStartTime = null;
+            }
           }
         } else {
-          const tpl = state.schedule.find(d => d.dayIndex === getIsoDay(today)) || state.schedule[0];
-          state.session = createSessionFromDay(tpl);
+          state.session = createSessionFromDay(tplToday);
           saveAll();
         }
+        if (scheduleMigrated) saveAll();
         // 백그라운드 복귀 대비 휴식 타이머 상태 복원
         const savedRest = JSON.parse(localStorage.getItem(LS.REST_TMR) || 'null');
         if (savedRest && savedRest.active && savedRest.endTime) {
