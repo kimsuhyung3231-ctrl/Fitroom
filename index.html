@@ -709,6 +709,79 @@
       gap: 8px;
     }
     .toast-card button { pointer-events: auto; }
+
+    /* =========================================================================
+       20. 점진적 과부하 (더블 프로그레션) 코치 UI
+       ========================================================================= */
+    .prog-coach {
+      border: 1px solid var(--border-main);
+      background: var(--bg-elevated);
+      border-radius: 12px;
+      padding: 8px 10px;
+      min-width: 0;
+    }
+    .prog-coach.is-up { border-color: var(--mint-border); background: var(--mint-soft); }
+    .prog-coach.is-rep { border-color: var(--cyan-border); background: var(--cyan-soft); }
+    .prog-coach.is-hold { border-color: var(--amber-border); background: var(--amber-soft); }
+    .prog-coach.is-bw { border-color: var(--violet-border); background: var(--violet-soft); }
+    .prog-main { font-size: 12.5px; font-weight: 800; color: var(--text-primary); line-height: 1.4; margin-top: 4px; }
+    .prog-sub { font-size: 10.5px; font-weight: 700; color: var(--text-muted); line-height: 1.4; margin-top: 2px; }
+    .prog-chip {
+      min-height: 30px;
+      padding: 0 8px;
+      border-radius: 9px;
+      border: 1px solid var(--border-main);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .prog-chip:active { transform: scale(0.96); }
+    .prog-apply {
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid var(--mint-border);
+      background: var(--mint);
+      color: #041d15;
+      font-size: 11.5px;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .prog-apply:active { transform: scale(0.96); }
+    .set-row.is-pr { border-color: var(--amber-border); box-shadow: 0 0 0 1px var(--amber-border), 0 0 12px rgba(245, 158, 11, 0.16); }
+    .pr-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      border-radius: 7px;
+      background: var(--amber);
+      border: 1px solid var(--amber);
+      color: #1a1203;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.2px;
+      animation: prPop 0.45s ease;
+    }
+    .set-sub {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 10px;
+      color: var(--text-muted);
+      padding-left: 40px;
+      margin-top: -4px;
+    }
+    @keyframes prPop {
+      0% { transform: scale(0.65); opacity: 0; }
+      60% { transform: scale(1.15); opacity: 1; }
+      100% { transform: scale(1); }
+    }
   </style>
 </head>
 <body>
@@ -1553,6 +1626,7 @@
       REST_TMR: 'fitroom_pro_rest_timer',
       INIT:     'fitroom_pro_init',
       PREV_SYNCED: 'fitroom_pro_prev_synced_v1', // 기존 운동 기록 → 루틴 기본 세트(PREV) 1회성 동기화 완료 표시
+      PROG_PREFS: 'fitroom_pro_prog_prefs_v1', // 점진적 과부하 보조 설정(종목별 증량 단위 오버라이드) — 별도 보조 키
       PHOTO_PFX:'fitroom_pro_photo_'
     };
 
@@ -1635,7 +1709,11 @@ self.addEventListener('notificationclick', (e) => {
       restInterval: null,
       elapsedInterval: null,
       addExTarget: 'TODAY',
-      lastShareText: ''
+      lastShareText: '',
+      // 점진적 과부하 보조 설정 (기존 fitroom_pro_* 키와 별도 보조 키에만 저장)
+      progPrefs: {
+        unitOverrides: {}
+      }
     };
 
     /* =========================================================================
@@ -2349,6 +2427,7 @@ self.addEventListener('notificationclick', (e) => {
         localStorage.setItem(LS.MEMOS, JSON.stringify(state.machineMemos));
         localStorage.setItem(LS.HABITS, JSON.stringify(state.dailyHabits));
         localStorage.setItem(LS.SETTINGS, JSON.stringify(state.settings));
+        localStorage.setItem(LS.PROG_PREFS, JSON.stringify(state.progPrefs || { unitOverrides: {} }));
         localStorage.setItem(LS.INIT, '1');
       } catch (e) {
         showToast('⚠️ 저장 공간이 부족합니다.');
@@ -2531,6 +2610,7 @@ self.addEventListener('notificationclick', (e) => {
         };
         const tpl = state.schedule.find(d => d.dayIndex === getIsoDay(today)) || state.schedule[0];
         state.session = createSessionFromDay(tpl);
+        state.progPrefs = { unitOverrides: {} };
         try { localStorage.setItem(LS.PREV_SYNCED, '1'); } catch (e) {}
         saveAll();
         return;
@@ -2552,6 +2632,11 @@ self.addEventListener('notificationclick', (e) => {
         state.dailyHabits = JSON.parse(localStorage.getItem(LS.HABITS) || '{}');
         const set = JSON.parse(localStorage.getItem(LS.SETTINGS) || '{}');
         state.settings = { ...state.settings, ...set };
+        const savedProgPrefs = JSON.parse(localStorage.getItem(LS.PROG_PREFS) || 'null');
+        state.progPrefs = {
+          unitOverrides: (savedProgPrefs && savedProgPrefs.unitOverrides && typeof savedProgPrefs.unitOverrides === 'object' && !Array.isArray(savedProgPrefs.unitOverrides))
+            ? savedProgPrefs.unitOverrides : {}
+        };
         if (!Array.isArray(state.settings.availablePlates)) {
           state.settings.availablePlates = [25, 20, 15, 10, 5, 2.5, 1.25];
         }
@@ -2974,6 +3059,336 @@ self.addEventListener('notificationclick', (e) => {
       return { maxKg, max1RM, prevSets };
     }
 
+    /* =========================================================================
+       12-1. 점진적 과부하 (더블 프로그레션) 코치 엔진
+       - 기구별 증량 단위 자동 추정 + 종목별 수동 오버라이드(fitroom_pro_prog_prefs_v1)
+       - 실제 기록(!isSample) 최근 최대 6세션의 본세트(t !== 'W')만으로 UP / REP / HOLD 판정
+       - 최근 3세션 이상 최고 중량·최고 e1RM이 오르지 않으면 정체(Stall) 감지
+       - 원탭 적용은 아직 완료하지 않은 본세트(!done && t !== 'W')만 변경
+       ========================================================================= */
+    const PROG_UNIT_CYCLE = [1, 2, 2.5, 5, 10];
+    const PROG_BW_RE = /플랭크|데드버그|레그\s*레이즈|턱걸이|푸쉬업|크런치|코어|맨몸|스트레칭/;
+    const PROG_DUMBBELL_RE = /덤벨|사이드\s*레터럴|레터럴\s*레이즈|후면\s*레이즈|해머\s*컬|킥백/;
+    const PROG_BARBELL_RE = /바벨|스미스/;
+
+    /** 종목명/bw 플래그로 기본 증량 단위 추정: 덤벨 2kg · 바벨/스미스 2.5kg · 머신/케이블 5kg · 맨몸/코어 제외 */
+    function inferIncrementInfo(name, bw) {
+      const nm = String(name || '');
+      if (bw || PROG_BW_RE.test(nm)) return { kind: 'bw', unit: 0, label: '맨몸' };
+      if (PROG_DUMBBELL_RE.test(nm)) return { kind: 'dumbbell', unit: 2, label: '덤벨' };
+      if (PROG_BARBELL_RE.test(nm)) return { kind: 'barbell', unit: 2.5, label: '바벨' };
+      return { kind: 'machine', unit: 5, label: '머신·케이블' };
+    }
+
+    function getProgUnitInfo(name, bw) {
+      const base = inferIncrementInfo(name, bw);
+      if (base.kind === 'bw') return { ...base, overridden: false };
+      const ovRaw = (state.progPrefs && state.progPrefs.unitOverrides) ? state.progPrefs.unitOverrides[name] : undefined;
+      const ov = Number(ovRaw);
+      if (ovRaw !== undefined && ovRaw !== null && Number.isFinite(ov) && ov > 0 && ov <= 20) {
+        return { ...base, unit: ov, overridden: true };
+      }
+      return { ...base, overridden: false };
+    }
+
+    /** 종목별 증량 단위를 1 → 2 → 2.5 → 5 → 10kg 순으로 순환하고 보조 키에 저장 */
+    function cycleProgUnit(name, bw) {
+      const info = getProgUnitInfo(name, bw);
+      if (info.kind === 'bw') return info;
+      const i = PROG_UNIT_CYCLE.indexOf(info.unit);
+      const next = PROG_UNIT_CYCLE[(i + 1) % PROG_UNIT_CYCLE.length];
+      if (!state.progPrefs) state.progPrefs = { unitOverrides: {} };
+      if (!state.progPrefs.unitOverrides) state.progPrefs.unitOverrides = {};
+      state.progPrefs.unitOverrides[name] = next;
+      return { ...info, unit: next, overridden: true };
+    }
+
+    /** 루틴 target 문구에서 목표 반복 범위 추출: "5세트 × 8~10회" → { lo: 8, hi: 10 }, "4세트 × 10회" → { lo: 10, hi: 10 } */
+    function parseRepRangeFromTarget(target) {
+      const m = String(target || '').match(/×\s*(\d+)\s*(?:[~\-–]\s*(\d+))?\s*회/);
+      if (!m) return null;
+      const a = Number(m[1]);
+      const b = m[2] ? Number(m[2]) : a;
+      if (!(a > 0) || !(b > 0)) return null;
+      return { lo: Math.min(a, b), hi: Math.max(a, b) };
+    }
+
+    /** 동기화에 영향받지 않는 루틴 프로그램 목표 반복(상한 hi = 달성 기준, 하한 lo = 증량 후 시작 반복) */
+    function getRoutineTargetReps(name) {
+      const days = Array.isArray(state.schedule) ? state.schedule : [];
+      for (const day of days) {
+        const exs = (day && Array.isArray(day.exercises)) ? day.exercises : [];
+        for (const ex of exs) {
+          if (!ex) continue;
+          if (ex.name === name) { const r = parseRepRangeFromTarget(ex.target); if (r) return r; }
+          if (ex.alt && ex.alt.name === name) { const r = parseRepRangeFromTarget(ex.alt.target); if (r) return r; }
+        }
+      }
+      return null;
+    }
+
+    /** 실제 기록(!isSample)에서 해당 종목의 최근 세션(최신순, 최대 maxCount)만 모은다. 워밍업(W) 세트는 제외. */
+    function collectRealSessionsForExercise(name, maxCount = 6) {
+      const list = [];
+      const hist = Array.isArray(state.history) ? state.history : [];
+      const sorted = hist.filter(h => h && !h.isSample && Array.isArray(h.exercises))
+        .slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      for (const h of sorted) {
+        const ex = h.exercises.find(e => e && e.name === name && Array.isArray(e.sets));
+        if (!ex) continue;
+        const work = ex.sets
+          .filter(s => s && s.t !== 'W')
+          .map(s => ({
+            t: s.t || 'N',
+            kg: sanitizeNumericInput(s.kg, 0, LIMITS.MAX_SET_KG, 0).value,
+            reps: Math.round(sanitizeNumericInput(s.reps, 0, LIMITS.MAX_SET_REPS, 0).value),
+            rpe: Number(s.rpe) || 0
+          }))
+          .filter(s => s.kg > 0 || s.reps > 0);
+        if (!work.length) continue;
+        const e1rms = work.map(s => calc1RM(s.kg, s.reps));
+        list.push({
+          date: h.date || '',
+          sets: work,
+          setCount: work.length,
+          maxKg: Math.max(...work.map(s => s.kg)),
+          maxE1RM: Math.max(...e1rms)
+        });
+        if (list.length >= maxCount) break;
+      }
+      return list;
+    }
+
+    /** 최근 3세션 이상에서 최고 중량과 최고 e1RM이 모두 오르지 않았으면(동일·하락) 정체로 판정 */
+    function detectStall(sessions) {
+      if (!Array.isArray(sessions) || sessions.length < 3) return { stalled: false, count: 0 };
+      let streak = 1;
+      for (let i = 0; i < sessions.length - 1; i++) {
+        const cur = sessions[i], older = sessions[i + 1];
+        if (!cur || !older) break;
+        if (cur.maxKg <= older.maxKg && cur.maxE1RM <= older.maxE1RM) streak++;
+        else break;
+      }
+      return streak >= 3 ? { stalled: true, count: streak } : { stalled: false, count: 0 };
+    }
+
+    /** 더블 프로그레션 다음 목표 추천: UP(증량) / REP(반복 +1) / HOLD(유지·회복) / MEASURE(첫 기록) / BW(맨몸·코어) */
+    function evaluateProgression(name, bw) {
+      const info = getProgUnitInfo(name, bw);
+      const sessions = collectRealSessionsForExercise(name);
+      const stall = detectStall(sessions);
+      const base = { name, kind: info.kind, unit: info.unit, label: info.label, overridden: info.overridden, sessionCount: sessions.length, stall, canApply: false, maxKg: 0, nextKg: null, nextReps: null, reason: '' };
+
+      if (info.kind === 'bw') {
+        const lastTotal = sessions.length ? sessions[0].sets.reduce((a, s) => a + s.reps, 0) : 0;
+        return { ...base, status: 'BW', reason: '무게 대신 횟수·버티는 시간을 1~2 늘려보세요.', detail: sessions.length ? `최근 기록 ${lastTotal}회 · ${sessions[0].setCount}세트` : '첫 기록 측정 — 오늘 세트를 완료하면 다음 목표를 추천해 드려요.' };
+      }
+      if (!sessions.length) {
+        return { ...base, status: 'MEASURE', reason: '이 종목은 실제 기록이 아직 없어요. 오늘 세트를 완료하면 다음 목표를 추천해 드려요.' };
+      }
+      const last = sessions[0];
+      const prev = sessions[1] || null;
+      const work = last.sets;
+      const weighted = work.filter(s => s.kg > 0);
+      if (!weighted.length) {
+        return { ...base, status: 'MEASURE', reason: '무게 기록이 아직 없어요. 오늘 세트를 완료하면 다음 목표를 추천해 드려요.' };
+      }
+      const maxKg = last.maxKg;
+      const topSets = weighted.filter(s => s.kg === maxKg);
+      const topMinReps = Math.min(...topSets.map(s => s.reps));
+      const topMaxReps = Math.max(...topSets.map(s => s.reps));
+      const range = getRoutineTargetReps(name);
+      const targetHi = range ? range.hi : Math.max(...work.map(s => s.reps));
+      const targetLo = range ? range.lo : targetHi;
+      const rpes = work.map(s => s.rpe).filter(r => r > 0);
+      const maxRpe = rpes.length ? Math.max(...rpes) : 0;
+      const rpe10 = work.filter(s => s.rpe === 10).length;
+      const allHit = work.every(s => s.reps >= targetHi);
+      const prevTopSets = prev ? prev.sets.filter(s => s.kg === prev.maxKg) : [];
+      const prevTopReps = prevTopSets.length ? Math.max(...prevTopSets.map(s => s.reps)) : 0;
+      const dropped = !!(prev && last.maxKg <= prev.maxKg && prevTopReps > 0 && topMaxReps <= prevTopReps - 2);
+
+      let status, reason;
+      if (rpe10 >= 2 || dropped) {
+        status = 'HOLD';
+        reason = rpe10 >= 2
+          ? `RPE 10 세트 ${rpe10}개 — 실패 지점이 많아요. 컨디션 체크 후 같은 무게로`
+          : `지난 세션 최고 ${prevTopReps}회 → 오늘 ${topMaxReps}회로 반복이 줄었어요. 컨디션 체크 후 같은 무게로`;
+      } else if (allHit && maxRpe < 9) {
+        status = 'UP';
+        reason = rpes.length ? `모든 본세트 목표 ${targetHi}회 달성 · RPE ${maxRpe}` : `모든 본세트 목표 ${targetHi}회 달성`;
+      } else {
+        status = 'REP';
+        if (!allHit) {
+          const miss = work.filter(s => s.reps < targetHi).length;
+          reason = `목표 ${targetHi}회까지 ${miss}세트 남음 — 같은 중량에서 1회 더`;
+        } else {
+          reason = `RPE ${maxRpe} — 같은 중량에서 1회 더 도전`;
+        }
+      }
+
+      let nextKg = maxKg, nextReps;
+      if (status === 'UP') {
+        nextKg = Math.min(LIMITS.MAX_SET_KG, Math.round((maxKg + info.unit) * 10) / 10);
+        nextReps = Math.min(LIMITS.MAX_SET_REPS, targetLo);
+      } else if (status === 'REP') {
+        nextReps = Math.min(LIMITS.MAX_SET_REPS, topMinReps + 1);
+      } else {
+        nextReps = topMinReps;
+      }
+
+      return {
+        ...base,
+        status,
+        maxKg,
+        nextKg,
+        nextReps,
+        targetHi,
+        reason,
+        detail: `최근 실제 기록 ${sessions.length}회 · 최고 ${maxKg}kg × ${topMaxReps}회`,
+        canApply: status === 'UP' || status === 'REP'
+      };
+    }
+
+    /** 원탭 적용: 지금 세션의 아직 완료하지 않은 본세트(!done && t !== 'W')에만 추천 무게·횟수를 반영. 완료 세트는 절대 건드리지 않는다. */
+    function applyProgressionToSets(ex, name, bw) {
+      const ev = evaluateProgression(name, bw);
+      if (!ev.canApply || ev.nextKg == null || ev.nextReps == null) return { applied: 0, ev };
+      const isAlt = !!(ex && ex.useAlt && ex.alt);
+      const sets = isAlt ? ex.alt.sets : ex.mainSets;
+      let applied = 0;
+      (sets || []).forEach(st => {
+        if (!st || st.done) return;
+        if ((st.t || 'N') === 'W') return;
+        st.kg = sanitizeNumericInput(ev.nextKg, 0, LIMITS.MAX_SET_KG, st.kg).value;
+        st.reps = Math.round(sanitizeNumericInput(ev.nextReps, 0, LIMITS.MAX_SET_REPS, st.reps).value);
+        st.pr = false;
+        applied++;
+      });
+      return { applied, nextKg: ev.nextKg, nextReps: ev.nextReps, status: ev.status, ev };
+    }
+
+    /** 과거 실제 기록(!isSample, 워밍업 W 제외) 기준 최고 중량·최고 e1RM·맨몸 최고 횟수 */
+    function getRealBestStatsForExercise(exName) {
+      let maxKg = 0, max1RM = 0, maxBwReps = 0;
+      (state.history || []).forEach(h => {
+        if (!h || h.isSample) return;
+        (h.exercises || []).forEach(e => {
+          if (!e || e.name !== exName || !Array.isArray(e.sets)) return;
+          e.sets.forEach(s => {
+            if (!s || s.t === 'W') return;
+            const kg = sanitizeNumericInput(s.kg, 0, LIMITS.MAX_SET_KG, 0).value;
+            const reps = sanitizeNumericInput(s.reps, 0, LIMITS.MAX_SET_REPS, 0).value;
+            if (kg > 0) {
+              maxKg = Math.max(maxKg, kg);
+              max1RM = Math.max(max1RM, calc1RM(kg, reps));
+            } else {
+              maxBwReps = Math.max(maxBwReps, reps);
+            }
+          });
+        });
+      });
+      return { maxKg, max1RM, maxBwReps };
+    }
+
+    /** 세트 완료 시 신기록(PR) 판정: 과거 실제 기록 + 오늘 이미 완료한 다른 세트를 기준으로 무게·e1RM·맨몸 횟수 경신 여부 */
+    function judgeSetPR(name, kgNow, repsNow, isBwEx, otherDoneSets) {
+      const best = getRealBestStatsForExercise(name);
+      let bestKg = best.maxKg, best1RM = best.max1RM, bestBwReps = best.maxBwReps;
+      (otherDoneSets || []).forEach(o => {
+        if (!o || !o.done || o.t === 'W') return;
+        const okg = sanitizeNumericInput(o.kg, 0, LIMITS.MAX_SET_KG, 0).value;
+        const oreps = Math.round(sanitizeNumericInput(o.reps, 0, LIMITS.MAX_SET_REPS, 0).value);
+        if (okg > 0) {
+          bestKg = Math.max(bestKg, okg);
+          best1RM = Math.max(best1RM, calc1RM(okg, oreps));
+        } else {
+          bestBwReps = Math.max(bestBwReps, oreps);
+        }
+      });
+      const kg = sanitizeNumericInput(kgNow, 0, LIMITS.MAX_SET_KG, 0).value;
+      const reps = Math.round(sanitizeNumericInput(repsNow, 0, LIMITS.MAX_SET_REPS, 0).value);
+      if (kg > 0) {
+        const cur1RM = calc1RM(kg, reps);
+        if ((bestKg > 0 || best1RM > 0) && (cur1RM > best1RM || kg > bestKg)) {
+          return {
+            isPR: true,
+            kind: kg > bestKg ? 'kg' : 'e1rm',
+            kindTxt: kg > bestKg ? `무게 ${kg}kg` : `추정 1RM ${cur1RM}kg`,
+            cur1RM
+          };
+        }
+        return { isPR: false, kind: '', kindTxt: '', cur1RM };
+      }
+      if (isBwEx && reps > 0 && bestBwReps > 0 && reps > bestBwReps) {
+        return { isPR: true, kind: 'reps', kindTxt: `${reps}회`, cur1RM: 0 };
+      }
+      return { isPR: false, kind: '', kindTxt: '', cur1RM: 0 };
+    }
+
+    /** 종목 카드 안의 점진적 과부하 코치 박스 HTML */
+    function renderProgCoachHtml(exIdx, name, bw) {
+      const ev = evaluateProgression(name, bw);
+      const info = getProgUnitInfo(name, bw);
+      let cls = '', badge = '', main = '', sub = '';
+
+      if (ev.status === 'UP') {
+        cls = 'is-up';
+        badge = '<span class="badge badge-mint">📈 증량 추천</span>';
+        main = `${ev.maxKg}kg → <b style="color:var(--mint-text);">${ev.nextKg}kg × ${ev.nextReps}회</b>`;
+        sub = ev.reason;
+      } else if (ev.status === 'REP') {
+        cls = 'is-rep';
+        badge = '<span class="badge badge-cyan">🔁 반복 +1</span>';
+        main = `${ev.maxKg}kg × <b style="color:var(--cyan-text);">${ev.nextReps}회</b> 도전`;
+        sub = ev.reason;
+      } else if (ev.status === 'HOLD') {
+        cls = 'is-hold';
+        badge = '<span class="badge badge-amber">🛑 유지/회복</span>';
+        main = `${ev.maxKg}kg 유지`;
+        sub = ev.reason;
+      } else if (ev.status === 'BW') {
+        cls = 'is-bw';
+        badge = '<span class="badge badge-violet">맨몸·코어</span>';
+        main = '무게 대신 <b style="color:var(--violet-text);">횟수·시간 +1~2</b>';
+        sub = ev.detail;
+      } else {
+        badge = '<span class="badge badge-neutral">📏 첫 기록 측정</span>';
+        main = '아직 실제 기록이 없어요';
+        sub = ev.reason;
+      }
+
+      let unitBtn = '';
+      if (info.kind !== 'bw') {
+        const tip = info.overridden
+          ? `증량 단위 ${info.unit}kg (직접 설정) · 탭하면 다음 단위`
+          : `증량 단위 ${info.unit}kg 자동 추정 (${info.label}) · 탭하면 변경`;
+        unitBtn = `<button type="button" data-exact="unitCycle" data-ex="${exIdx}" class="prog-chip tnum" title="${esc(tip)}">단위 ${info.unit}kg</button>`;
+      }
+      const applyBtn = ev.canApply
+        ? `<button type="button" data-exact="progApply" data-ex="${exIdx}" class="prog-apply tnum" title="완료하지 않은 본세트에만 추천 무게·횟수를 반영">적용</button>`
+        : '';
+      const stallBadge = (ev.stall && ev.stall.stalled) ? `<span class="badge badge-red">⚠️ 정체 ${ev.stall.count}회</span>` : '';
+      const stallTip = (ev.stall && ev.stall.stalled) ? `<div class="prog-sub">💡 중량 고정 +1~2회 · 휴식 +30초 · 또는 1주 디로드</div>` : '';
+      const lightHint = (info.kind === 'dumbbell' && ev.maxKg > 0 && ev.maxKg <= 5)
+        ? `<div class="prog-sub">💡 가벼운 덤벨(5kg 이하)은 <b>단위 1kg</b>도 선택할 수 있어요</div>` : '';
+      const detailTip = (ev.status === 'UP' || ev.status === 'REP' || ev.status === 'HOLD')
+        ? `<div class="prog-sub tnum" style="opacity:.85;">${esc(ev.detail)}</div>` : '';
+
+      return `
+        <div class="prog-coach ${cls}">
+          <div class="row-between" style="align-items:flex-start;gap:8px;">
+            <div style="min-width:0;flex:1;">
+              <div class="row" style="gap:5px;flex-wrap:wrap;">${badge}${stallBadge}</div>
+              <div class="prog-main tnum">${main}</div>
+              <div class="prog-sub">${esc(sub)}</div>
+              ${lightHint}${stallTip}${detailTip}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;flex-shrink:0;">${unitBtn}${applyBtn}</div>
+          </div>
+        </div>`;
+    }
+
     function updateLiveBar() {
       const s = state.session;
       if (!s || s.isRest) return;
@@ -3122,6 +3537,7 @@ self.addEventListener('notificationclick', (e) => {
         const stats = getBestStatsForExercise(name);
         const memo = state.machineMemos[name] || '';
         const hasPr = sets.some(st => st.done && st.pr);
+        const progCoachHtml = renderProgCoachHtml(exIdx, name, bw);
 
         const altBtn = ex.alt ? (
           isAlt
@@ -3133,7 +3549,7 @@ self.addEventListener('notificationclick', (e) => {
           const prev = stats.prevSets && stats.prevSets[sIdx];
           const prevTxt = prev ? `PREV ${prev.kg}kg×${prev.reps}` : '';
           return `
-            <div class="set-row ${st.done ? 'is-done' : ''}">
+            <div class="set-row ${st.done ? 'is-done' : ''} ${st.pr ? 'is-pr' : ''}">
               <button type="button" data-setact="cycleType" data-ex="${exIdx}" data-s="${sIdx}" class="type-btn type-${st.t}" title="세트 타입 변경">${st.t}</button>
               <div class="stepper">
                 <button type="button" data-setact="kgM" data-ex="${exIdx}" data-s="${sIdx}">−</button>
@@ -3148,7 +3564,7 @@ self.addEventListener('notificationclick', (e) => {
               <button type="button" data-setact="rpe" data-ex="${exIdx}" data-s="${sIdx}" class="rpe-btn ${st.rpe ? 'has-rpe' : ''}">${st.rpe ? 'R' + st.rpe : 'RPE'}</button>
               <button type="button" data-setact="check" data-ex="${exIdx}" data-s="${sIdx}" class="check-btn ${st.done ? 'checked' : ''}">✓</button>
             </div>
-            ${prevTxt || st.pr ? `<div style="font-size:10px;color:var(--text-muted);padding-left:40px;margin-top:-4px;" class="tnum">${prevTxt}${st.pr ? `${prevTxt ? ' · ' : ''}<b style="color:var(--amber-text);">🏆 NEW PR!</b>` : ''}</div>` : ''}
+            ${(prevTxt || st.pr) ? `<div class="set-sub tnum">${prevTxt ? `<span>${prevTxt}</span>` : ''}${st.pr ? `<span class="pr-live">🏆 NEW PR</span>` : ''}</div>` : ''}
           `;
         }).join('');
 
@@ -3174,6 +3590,8 @@ self.addEventListener('notificationclick', (e) => {
             <input type="text" data-machinememo="${esc(name)}" value="${esc(memo)}" class="input" style="min-height:36px;font-size:12px;padding:6px 10px;" placeholder="📌 머신 세팅 메모 고정 (예: 의자 4칸, 패드 3칸)" />
 
             ${altBtn}
+
+            ${progCoachHtml}
 
             <div style="display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 42px 38px;gap:5px;padding:0 6px;font-size:10px;font-weight:800;color:var(--text-muted);text-align:center;">
               <div>타입</div><div>${bw ? '추가kg' : '무게(kg)'}</div><div>횟수</div><div>RPE</div><div>완료</div>
@@ -4037,12 +4455,12 @@ self.addEventListener('notificationclick', (e) => {
             st.done = !st.done;
             if (st.done) {
               if (state.settings.autoRest) startRestTimer(state.settings.restSec, name);
-              if (st.t !== 'W' && st.kg > 0) {
-                const best = getBestStatsForExercise(name);
-                const cur1RM = calc1RM(st.kg, st.reps);
-                if (best.max1RM > 0 && (cur1RM > best.max1RM || st.kg > best.maxKg)) {
+              if (st.t !== 'W') {
+                const isBwEx = !!(ex.useAlt && ex.alt ? ex.alt.bw : ex.bw);
+                const prRes = judgeSetPR(name, st.kg, st.reps, isBwEx, sets.filter(o => o && o !== st));
+                if (prRes.isPR) {
                   st.pr = true;
-                  showToast(`🏆 NEW PR! ${name} 추정 1RM ${cur1RM}kg 경신!`);
+                  showToast(`🏆 NEW PR! ${name} ${prRes.kindTxt} 경신!`);
                 }
               }
             } else {
@@ -4073,6 +4491,22 @@ self.addEventListener('notificationclick', (e) => {
             [state.session.exercises[i - 1], state.session.exercises[i]] = [state.session.exercises[i], state.session.exercises[i - 1]];
           } else if (act === 'down' && i < state.session.exercises.length - 1) {
             [state.session.exercises[i + 1], state.session.exercises[i]] = [state.session.exercises[i], state.session.exercises[i + 1]];
+          } else if (act === 'unitCycle') {
+            const isAltU = !!(ex.useAlt && ex.alt);
+            const nmU = isAltU ? ex.alt.name : ex.name;
+            const bwU = isAltU ? ex.alt.bw : ex.bw;
+            const infoU = cycleProgUnit(nmU, bwU);
+            if (infoU.kind !== 'bw') showToast(`⚖️ ${nmU} 증량 단위 → ${infoU.unit}kg`);
+          } else if (act === 'progApply') {
+            const isAltP = !!(ex.useAlt && ex.alt);
+            const nmP = isAltP ? ex.alt.name : ex.name;
+            const bwP = isAltP ? ex.alt.bw : ex.bw;
+            const resP = applyProgressionToSets(ex, nmP, bwP);
+            if (resP.applied > 0) {
+              showToast(`✅ ${nmP} 미완료 본세트 ${resP.applied}개에 ${resP.nextKg}kg × ${resP.nextReps}회 반영!`);
+            } else {
+              showToast('⚠️ 적용할 미완료 본세트가 없어요.');
+            }
           } else if (act === 'del') {
             state.session.exercises.splice(i, 1);
           }
@@ -4392,6 +4826,7 @@ self.addEventListener('notificationclick', (e) => {
         openConfirm('전체 초기화', '모든 운동 기록, 눈바디 사진, 인바디, 설정이 초기화됩니다.', () => {
           state.bodyPhotos.forEach(p => deletePhotoBlob(p.id));
           localStorage.removeItem(LS.INIT);
+          localStorage.removeItem(LS.PROG_PREFS);
           loadAll(); applyTheme(state.settings.themeMode, false); renderActiveTab();
           showToast('🗑️ 초기화 완료!');
         });
